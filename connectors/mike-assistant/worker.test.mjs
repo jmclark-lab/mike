@@ -83,17 +83,17 @@ test("tools expose bounded multipart output schemas and accurate annotations", a
   assert.equal(byName.ask_mike.annotations.destructiveHint, false);
   assert.equal(byName.ask_mike.inputSchema.properties.prompt.maxLength, 500000);
   assert.match(byName.ask_mike.inputSchema.properties.prompt.description, /UTF-8 byte chunks under 128 KiB/i);
-  assert.match(source, /CONNECTOR_VERSION = "1\.8\.8"/);
+  assert.match(source, /CONNECTOR_VERSION = "1\.8\.9"/);
   assert.equal(byName.ask_mike.inputSchema.properties.effort.enum.join(","), "low,medium,high,max");
   assert.deepEqual(byName.ask_mike.inputSchema.properties.model.enum, [
     "claude-fable-5-2",
     "claude",
     "claude-opus-5-5",
-    "gpt-6-astra",
+    "gpt-6.2-astra",
     "openai",
     "gpt",
+    "gpt-6-astra",
     "gpt-6.1-sol",
-    "gpt-6.2-astra",
     "gpt-6.2-sol",
     "gemini-4-carbon",
     "gemini",
@@ -570,8 +570,9 @@ test("ask_mike acknowledgement keeps a single provider prefix for every pinned m
     { input: "claude", provider: "anthropic", model: "claude-fable-5-2", label: "anthropic/claude-fable-5-2" },
     { input: "claude-opus-5-5", provider: "anthropic", model: "claude-opus-5-5", label: "anthropic/claude-opus-5-5" },
     { input: "gpt-6-astra", provider: "openai", model: "gpt-6-astra", label: "openai/gpt-6-astra" },
-    { input: "openai", provider: "openai", model: "gpt-6-astra", label: "openai/gpt-6-astra" },
-    { input: "gpt", provider: "openai", model: "gpt-6-astra", label: "openai/gpt-6-astra" },
+    { input: "gpt-6.2-astra", provider: "openai", model: "gpt-6.2-astra", label: "openai/gpt-6.2-astra" },
+    { input: "openai", provider: "openai", model: "gpt-6.2-astra", label: "openai/gpt-6.2-astra" },
+    { input: "gpt", provider: "openai", model: "gpt-6.2-astra", label: "openai/gpt-6.2-astra" },
     { input: "gpt-6.1-sol", provider: "openai", model: "gpt-6.1-sol", label: "openai/gpt-6.1-sol" },
     { input: "gemini-4-carbon", provider: "google", model: "gemini-4-carbon", label: "google/gemini-4-carbon" },
     { input: "Gemini", provider: "google", model: "gemini-4-carbon", label: "google/gemini-4-carbon" },
@@ -841,12 +842,12 @@ test("an unpinned negation of the council is not forced into a council answer", 
   }
 });
 
-test("connector health and initialize report v1.8.8", async () => {
+test("connector health and initialize report v1.8.9", async () => {
   const health = await workerModule.default.fetch(new Request("https://mike.test/health"));
   assert.equal(health.status, 200);
-  assert.equal(await health.text(), "Mike Legal AI — MCP connector v1.8.8.");
+  assert.equal(await health.text(), "Mike Legal AI — MCP connector v1.8.9.");
   const initialized = await rpc({ MCP_API_KEY: "test-key" }, "initialize");
-  assert.equal(initialized.result.serverInfo.version, "1.8.8");
+  assert.equal(initialized.result.serverInfo.version, "1.8.9");
 });
 
 test("ask_mike forwards effort and rejects an unknown effort", async () => {

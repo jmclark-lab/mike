@@ -68,7 +68,7 @@ describe("xAI Grok selectable-only wiring", { concurrency: false }, () => {
   test("Grok 4.7 is the fourth legal-council seat (Astra OpenAI slot stays)", () => {
     assert.equal(COUNCIL_MEMBERS.includes("grok-4.7"), true);
     assert.equal(COUNCIL_MEMBERS.includes("grok-4.6"), false);
-    assert.equal(COUNCIL_MEMBERS.includes("gpt-6-astra"), true);
+    assert.equal(COUNCIL_MEMBERS.includes("gpt-6.2-astra"), true);
     assert.equal(COUNCIL_MEMBERS.includes("claude-fable-5-2"), true);
     assert.equal(COUNCIL_MEMBERS.length, 4);
     assert.equal(COUNCIL_MEMBERS.at(-1), "grok-4.7");

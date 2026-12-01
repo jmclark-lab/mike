@@ -32,8 +32,8 @@ const DEFAULT_COUNCIL_SEATS: readonly CouncilSeat[] = [
   },
   {
     provider: "openai",
-    model: "gpt-6-astra",
-    label: "GPT-6 Astra",
+    model: "gpt-6.2-astra",
+    label: "GPT-6.2 Astra",
     reasoningEffort: "xhigh",
     // OpenAI reasoning tokens count against max_output_tokens. Xhigh needs a
     // materially larger budget or the response can end before emitting text.
@@ -57,6 +57,22 @@ const DEFAULT_COUNCIL_SEATS: readonly CouncilSeat[] = [
 ] as const;
 
 export const COUNCIL_SEAT_COUNT = DEFAULT_COUNCIL_SEATS.length;
+
+/**
+ * Labels for OpenAI seat ids an operator may still set through
+ * COUNCIL_OPENAI_MODEL (Sponsor-CI off only). Keeps a rollback to
+ * gpt-6-astra from reporting the 6.2 label. Unknown ids show the raw id.
+ */
+const OPENAI_SEAT_LABELS: Record<string, string> = {
+  "gpt-6.2-astra": "GPT-6.2 Astra",
+  "gpt-6-astra": "GPT-6 Astra",
+  "gpt-6.2-sol": "GPT-6.2 Sol",
+  "gpt-6.1-sol": "GPT-6.1 Sol",
+};
+
+function openAISeatLabel(model: string): string {
+  return OPENAI_SEAT_LABELS[model] ?? model;
+}
 export const COUNCIL_JUDGE = "claude-opus-5-5";
 export const COUNCIL_MEMBERS = DEFAULT_COUNCIL_SEATS.map((seat) => seat.model);
 
@@ -255,6 +271,10 @@ export function resolveCouncilSeats(
     if (!requested || isNvidiaModelId(requested) || isOrchestratorModelId(requested)) return fallback;
     return requested;
   };
+  const openAIModel = seatModel(
+    env.COUNCIL_OPENAI_MODEL,
+    DEFAULT_COUNCIL_SEATS[1].model,
+  );
   return [
     {
       ...DEFAULT_COUNCIL_SEATS[0],
@@ -272,7 +292,8 @@ export function resolveCouncilSeats(
     },
     {
       ...DEFAULT_COUNCIL_SEATS[1],
-      model: seatModel(env.COUNCIL_OPENAI_MODEL, DEFAULT_COUNCIL_SEATS[1].model),
+      model: openAIModel,
+      label: openAISeatLabel(openAIModel),
       reasoningEffort: "xhigh",
       maxTokens: intFromRecord(
         env,

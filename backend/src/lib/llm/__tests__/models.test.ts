@@ -109,7 +109,7 @@ test("frontier refresh adds verified selectable ids and moves Claude tiers", () 
   assert.equal(DEFAULT_MAIN_MODEL, "gemini-4-carbon");
   assert.deepEqual(COUNCIL_MEMBERS, [
     "claude-fable-5-2",
-    "gpt-6-astra",
+    "gpt-6.2-astra",
     "gemini-4-carbon",
     "grok-4.7",
   ]);
