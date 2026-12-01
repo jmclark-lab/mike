@@ -2,8 +2,10 @@
  * Published token prices for models this repo can select.
  *
  * Rates are USD per 1M tokens and come from the provider's pricing page.
- * Gemini 4 Argon has a scheduled change on 2026-12-01. Other entries are the
+ * Gemini 4 Argon and Carbon changed rate on 2026-12-01. Other entries are the
  * base (short-context) rate; see `note` when a model has a second band.
+ * Verified against ai.google.dev/gemini-api/docs/pricing and
+ * platform.openai.com/docs/pricing on 2026-12-01.
  */
 
 export type TokenPrice = {
@@ -36,6 +38,55 @@ export const MODEL_TOKEN_PRICES: Record<string, readonly TokenPrice[]> = {
       outputUsdPerMillion: 20,
       effectiveFrom: "2026-12-01",
       note: "Standard rate from December 1, 2026. Implicit cache only.",
+    },
+  ],
+  "gemini-4-carbon": [
+    {
+      inputUsdPerMillion: 2,
+      outputUsdPerMillion: 10,
+      effectiveUntil: "2026-11-30",
+      note: "Introductory rate through November 30, 2026. Implicit cache only.",
+    },
+    {
+      inputUsdPerMillion: 4,
+      outputUsdPerMillion: 20,
+      effectiveFrom: "2026-12-01",
+      note: "Standard rate from December 1, 2026. Implicit cache only.",
+    },
+  ],
+  "gemini-4-neon": [
+    {
+      inputUsdPerMillion: 3,
+      outputUsdPerMillion: 15,
+      note: "Paid tier, output includes thinking tokens. Context cache $0.15 / 1M, implicit only.",
+    },
+  ],
+  "gemini-4-hydrogen": [
+    {
+      inputUsdPerMillion: 1.5,
+      outputUsdPerMillion: 7.5,
+      note: "Paid tier, output includes thinking tokens. Context cache $0.075 / 1M, implicit only.",
+    },
+  ],
+  "gpt-6.2-astra": [
+    {
+      inputUsdPerMillion: 8,
+      outputUsdPerMillion: 40,
+      note: "Standard short-context rate. Cached input is $0.40 / 1M. Requests over 272K input tokens cost 2x input and 1.5x output ($16 / $60) for the full request.",
+    },
+  ],
+  "gpt-6.2-sol": [
+    {
+      inputUsdPerMillion: 2,
+      outputUsdPerMillion: 10,
+      note: "Standard short-context rate. Cached input is $0.10 / 1M. Requests over 272K input tokens cost $4 / $15 for the full request.",
+    },
+  ],
+  "gpt-6.1-terra": [
+    {
+      inputUsdPerMillion: 1,
+      outputUsdPerMillion: 5,
+      note: "Standard short-context rate from the OpenAI pricing page (not in the 1 Dec brief). Cached input is $0.05 / 1M. Requests over 272K input tokens cost $2 / $7.50.",
     },
   ],
   "gpt-6.1-sol": [

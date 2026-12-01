@@ -8,6 +8,18 @@
 
 export const GEMINI_4_ARGON = "gemini-4-argon";
 export const GEMINI_4_CARBON = "gemini-4-carbon";
+export const GEMINI_4_NEON = "gemini-4-neon";
+export const GEMINI_4_HYDROGEN = "gemini-4-hydrogen";
+/**
+ * Gemini 4 Neon and Hydrogen accept thinking_level low | medium | high |
+ * xhigh and default to high (ai.google.dev thinking docs, 1 Dec 2026).
+ * API outputTokenLimit is 65,536 for both, so they reuse the Argon caps.
+ */
+const GEMINI_4_XHIGH_MODELS = new Set<string>([GEMINI_4_NEON, GEMINI_4_HYDROGEN]);
+
+export function geminiSupportsXhigh(model: string): boolean {
+  return GEMINI_4_XHIGH_MODELS.has(model);
+}
 /** Non-streaming REST cap, and the minimum cap Google tells callers to set. */
 export const GEMINI_4_ARGON_MIN_OUTPUT_TOKENS = 32_768;
 /** One streaming response cap. Still above the 32K floor. */
@@ -20,8 +32,12 @@ export const GEMINI_4_CARBON_MAX_OUTPUT_TOKENS = 32_768;
 /** generateContent migration note: at least 20 minutes per call. */
 export const GEMINI_4_ARGON_TIMEOUT_MS = 20 * 60 * 1000;
 
-function usesGemini4RequestShape(model: string): boolean {
-  return model === GEMINI_4_ARGON || model === GEMINI_4_CARBON;
+export function usesGemini4RequestShape(model: string): boolean {
+  return (
+    model === GEMINI_4_ARGON ||
+    model === GEMINI_4_CARBON ||
+    GEMINI_4_XHIGH_MODELS.has(model)
+  );
 }
 
 const CLAUDE_SAMPLING_REJECT_MODELS = new Set([
@@ -48,7 +64,7 @@ export function geminiClientTimeoutMs(model: string): number | undefined {
 type GeminiThinkingConfig = {
   includeThoughts?: boolean;
   thinkingBudget?: number;
-  thinkingLevel?: "low" | "medium" | "high";
+  thinkingLevel?: "low" | "medium" | "high" | "xhigh";
 };
 
 export type GeminiThinkingLevelName = NonNullable<
@@ -123,11 +139,15 @@ export function buildGeminiRequestConfig(params: {
     };
     delete thinking.thinkingBudget;
     thinking.includeThoughts = true;
-    thinking.thinkingLevel = params.thinkingLevel ?? thinking.thinkingLevel ?? "medium";
+    // Argon's API default is medium. Neon and Hydrogen default to high.
+    thinking.thinkingLevel =
+      params.thinkingLevel ??
+      thinking.thinkingLevel ??
+      (GEMINI_4_XHIGH_MODELS.has(params.model) ? "high" : "medium");
     config.thinkingConfig = thinking;
   } else {
-    // thinking_budget is not sent. Omitting thinking_level leaves Argon's
-    // API default (medium).
+    // thinking_budget is not sent. Omitting thinking_level leaves the API
+    // default (medium on Argon, high on Neon and Hydrogen).
     delete config.thinkingConfig;
   }
 
@@ -230,7 +250,7 @@ export function openAIPersistedReasoningContext(
 }
 
 /**
- * Responses API body. GPT-6.1 Sol does not accept reasoning effort `none`
+ * Responses API body. GPT-6.1 Sol and GPT-6.2 Astra / Sol do not accept reasoning effort `none`
  * (use `low`) or `minimal`, and sampling / logprob fields 400 while reasoning
  * is on. GPT-6 Sol keeps its existing body, including `none`.
  */
@@ -333,11 +353,22 @@ export function buildKimiChatBody(params: {
   return body;
 }
 
+/**
+ * Ids that reject sampling / logprob fields while reasoning is on and do not
+ * accept reasoning effort `none` (or `minimal`). GPT-6.2 Astra and Sol share
+ * GPT-6.1 Sol's migration notes (OpenAI "Using GPT-6.2" guide, 1 Dec 2026).
+ */
+const OPENAI_STRICT_REASONING_MODELS = new Set([
+  "gpt-6.1-sol",
+  "gpt-6.2-astra",
+  "gpt-6.2-sol",
+]);
+
 export function sanitizeOpenAIResponsesBody(
   model: string,
   body: Record<string, unknown>,
 ): Record<string, unknown> {
-  if (model !== "gpt-6.1-sol") return body;
+  if (!OPENAI_STRICT_REASONING_MODELS.has(model)) return body;
   const next: Record<string, unknown> = { ...body };
   delete next.temperature;
   delete next.top_p;

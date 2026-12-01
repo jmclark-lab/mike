@@ -6,6 +6,7 @@ import {
   GEMINI_4_CARBON_MAX_OUTPUT_TOKENS,
   buildGeminiRequestConfig,
   geminiClientTimeoutMs,
+  usesGemini4RequestShape,
 } from "./requestParams";
 import { geminiThinkingLevel } from "./effort";
 import {
@@ -527,8 +528,7 @@ export async function completeGeminiText(params: {
       streaming: false,
       systemInstruction: params.systemPrompt,
       maxTokens: params.maxTokens,
-      applyThinkingConfig:
-        params.model === GEMINI_4_ARGON || params.model === GEMINI_4_CARBON,
+      applyThinkingConfig: usesGemini4RequestShape(params.model),
     });
     resp = await ai.models.generateContent({
       model: params.model,

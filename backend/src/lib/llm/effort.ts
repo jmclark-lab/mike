@@ -48,18 +48,27 @@ export function parseAskEffort(
   return { ok: true, effort: key as AskEffort };
 }
 
-export type GeminiThinkingLevel = "low" | "medium" | "high";
+export type GeminiThinkingLevel = "low" | "medium" | "high" | "xhigh";
+
+/** Gemini 4 Neon and Hydrogen: thinking_level low | medium | high | xhigh. */
+const GEMINI_XHIGH_MODELS = new Set(["gemini-4-neon", "gemini-4-hydrogen"]);
 
 /**
  * Gemini 4 Carbon and Argon accept thinking_level low | medium | high.
  * Carbon has no level above high, so max maps to high. Carbon's omitted
  * default is high. Argon keeps its existing medium default when effort
  * is omitted (returns undefined and the request builder fills medium).
+ * Neon and Hydrogen add xhigh: max maps to xhigh, and omitted effort
+ * returns undefined so the request keeps the API default (high).
  */
 export function geminiThinkingLevel(
   model: string,
   effort?: AskEffort,
 ): GeminiThinkingLevel | undefined {
+  if (GEMINI_XHIGH_MODELS.has(model)) {
+    if (!effort) return undefined;
+    return effort === "max" ? "xhigh" : effort;
+  }
   const gemini4 = model === "gemini-4-carbon" || model === "gemini-4-argon";
   if (!gemini4) return undefined;
   if (!effort) {
@@ -111,15 +120,18 @@ export function anthropicOutputEffort(
 
 /**
  * OpenAI reasoning.effort. Omitted effort sends no effort field (today's
- * chat body). max is official on gpt-6.1-sol. Other OpenAI ids in this
- * repo top out at xhigh (Astra's council value).
+ * chat body). max is official on gpt-6.1-sol and gpt-6.1-terra. Other
+ * OpenAI ids in this repo top out at xhigh (Astra's council value); the
+ * GPT-6.2 model pages do not list max, so 6.2 stays on xhigh.
  */
 export function openAIReasoningEffort(
   model: string,
   effort?: AskEffort,
 ): ReasoningEffort | undefined {
   if (!effort) return undefined;
-  if (effort === "max") return model === "gpt-6.1-sol" ? "max" : "xhigh";
+  if (effort === "max") {
+    return model === "gpt-6.1-sol" || model === "gpt-6.1-terra" ? "max" : "xhigh";
+  }
   return effort;
 }
 
