@@ -36,6 +36,12 @@ afterEach(() => {
 });
 
 test("connector model aliases resolve to the current ids", () => {
+  // Exact rollback id stays pinnable after the alias moves to GPT-6.2 Astra.
+  assert.deepEqual(parseConnectorModelChoice("gpt-6-astra"), {
+    ok: true,
+    model: "gpt-6-astra",
+    provider: "openai",
+  });
   assert.deepEqual(parseConnectorModelChoice(undefined), {
     ok: true,
     model: undefined,
@@ -53,12 +59,12 @@ test("connector model aliases resolve to the current ids", () => {
   });
   assert.deepEqual(parseConnectorModelChoice("openai"), {
     ok: true,
-    model: "gpt-6-astra",
+    model: "gpt-6.2-astra",
     provider: "openai",
   });
   assert.deepEqual(parseConnectorModelChoice("gpt"), {
     ok: true,
-    model: "gpt-6-astra",
+    model: "gpt-6.2-astra",
     provider: "openai",
   });
   assert.deepEqual(parseConnectorModelChoice("grok"), {
