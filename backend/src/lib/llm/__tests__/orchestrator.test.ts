@@ -182,7 +182,7 @@ describe("Orchestrator never changes the frontier policy", { concurrency: false 
       COUNCIL_XAI_MODEL: "orchestrator/xai/grok-4.7",
     });
     assert.deepEqual(seats.map((seat) => seat.model), [...COUNCIL_MEMBERS]);
-    assert.deepEqual([...COUNCIL_MEMBERS], ["claude-fable-5-2", "gpt-6-astra", "gemini-4-carbon", "grok-4.7"]);
+    assert.deepEqual([...COUNCIL_MEMBERS], ["claude-fable-5-2", "gpt-6.2-astra", "gemini-4-carbon", "grok-4.7"]);
     assert.equal(resolveCouncilJudge({ COUNCIL_JUDGE: "orchestrator/anthropic/claude-opus-4-8" }), COUNCIL_JUDGE);
   });
 
