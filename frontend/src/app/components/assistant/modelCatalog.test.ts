@@ -8,12 +8,25 @@ function ids(group: string, models = MODELS): string[] {
 
 test("ModelToggle list puts the verified frontier ids in picker order", () => {
   assert.equal(MODELS[0]?.id, "claude-fable-5-1");
-  assert.equal(ids("Google")[0], "gemini-4-argon");
-  assert.deepEqual(ids("OpenAI").slice(0, 3), [
+  assert.equal(ids("Google")[0], "gemini-4-neon");
+  assert.equal(ids("Google")[1], "gemini-4-argon");
+  assert.deepEqual(ids("OpenAI").slice(0, 5), [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
     "gpt-6-astra",
     "gpt-6.1-sol",
     "gpt-6-sol",
   ]);
+  assert.equal(MODELS.some((model) => model.id.startsWith("fugu-")), false);
+  assert.equal(SETTINGS_MODELS.some((model) => model.id.startsWith("fugu-")), false);
+  assert.equal(
+    SETTINGS_MODELS.some((model) => model.id === "gemini-4-hydrogen"),
+    true,
+  );
+  assert.equal(
+    SETTINGS_MODELS.some((model) => model.id === "gpt-6.1-terra"),
+    true,
+  );
   const anthropic = ids("Anthropic");
   assert.ok(anthropic.indexOf("claude-sonnet-5-5") < anthropic.indexOf("claude-sonnet-4-6"));
   assert.equal(anthropic.includes("claude-opus-5-5"), true);

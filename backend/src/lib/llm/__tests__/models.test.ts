@@ -8,7 +8,10 @@ import {
   DEFAULT_TITLE_MODEL,
   GEMINI_LOW_MODELS,
   GEMINI_MAIN_MODELS,
+  GEMINI_MID_MODELS,
   OPENAI_MAIN_MODELS,
+  OPENAI_MID_MODELS,
+  FUGU_MAIN_MODELS,
   resolveModel,
 } from "../models";
 import { COUNCIL_JUDGE, COUNCIL_MEMBERS } from "../council";
@@ -67,14 +70,16 @@ test("title/low tier uses stable gemini-3.1-flash-lite; retired preview id falls
 });
 
 test("frontier refresh adds verified selectable ids and moves Claude tiers", () => {
-  assert.equal(GEMINI_MAIN_MODELS[0], "gemini-4-argon");
+  assert.equal(GEMINI_MAIN_MODELS[0], "gemini-4-neon");
+  assert.equal(GEMINI_MAIN_MODELS.includes("gemini-4-argon"), true);
   assert.equal(GEMINI_MAIN_MODELS.includes("gemini-4-carbon"), true);
   assert.equal(
     resolveModel("gemini-4-argon", DEFAULT_MAIN_MODEL),
     "gemini-4-argon",
   );
 
-  assert.equal(OPENAI_MAIN_MODELS[0], "gpt-6-astra");
+  assert.equal(OPENAI_MAIN_MODELS[0], "gpt-6.2-astra");
+  assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6-astra"), true);
   assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6.1-sol"), true);
   assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6-sol"), true);
   assert.ok(
@@ -136,4 +141,48 @@ test("gemini-4-argon price is $2/$10 through Nov 30 and $4/$20 from Dec 1", () =
     tokenPriceForModel("claude-haiku-5-5")?.inputUsdPerMillion,
     0.1,
   );
+});
+
+test("December 2026 refresh: new ids resolve, tiers lead with the new mid models", () => {
+  for (const id of [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+    "gpt-6.1-terra",
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+  ]) {
+    assert.equal(resolveModel(id, DEFAULT_MAIN_MODEL), id, id);
+  }
+  assert.deepEqual([...OPENAI_MID_MODELS], ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-5.4"]);
+  assert.equal(GEMINI_MID_MODELS[0], "gemini-4-hydrogen");
+  assert.equal(GEMINI_MID_MODELS.includes("gemini-3-flash-preview"), true);
+  // Saved legacy mid-tier preferences still load.
+  assert.equal(resolveModel("gpt-5.4", "gpt-6.2-sol"), "gpt-5.4");
+  assert.equal(resolveModel("gemini-3.5-flash", "gemini-4-hydrogen"), "gemini-3.5-flash");
+  // Unpinned chain and title default are unchanged by this refresh.
+  assert.equal(DEFAULT_MAIN_MODEL, "gemini-4-carbon");
+});
+
+test("retired Sakana Fugu ids are not selectable", () => {
+  for (const id of FUGU_MAIN_MODELS) {
+    assert.equal(resolveModel(id, DEFAULT_MAIN_MODEL), DEFAULT_MAIN_MODEL, id);
+    assert.equal(resolveModel(id, DEFAULT_TITLE_MODEL), DEFAULT_TITLE_MODEL, id);
+  }
+});
+
+test("December 2026 prices match the provider pricing pages", () => {
+  const dec = new Date("2026-12-01T12:00:00.000Z");
+  const nov = new Date("2026-11-15T12:00:00.000Z");
+  const rate = (id: string, on = dec) => {
+    const p = tokenPriceForModel(id, on);
+    return p ? [p.inputUsdPerMillion, p.outputUsdPerMillion] : null;
+  };
+  assert.deepEqual(rate("gpt-6.2-astra"), [8, 40]);
+  assert.deepEqual(rate("gpt-6.2-sol"), [2, 10]);
+  assert.deepEqual(rate("gpt-6.1-terra"), [1, 5]);
+  assert.deepEqual(rate("gemini-4-neon"), [3, 15]);
+  assert.deepEqual(rate("gemini-4-hydrogen"), [1.5, 7.5]);
+  assert.deepEqual(rate("gemini-4-carbon"), [4, 20]);
+  assert.deepEqual(rate("gemini-4-carbon", nov), [2, 10]);
+  assert.match(tokenPriceForModel("gpt-6.2-astra", dec)?.note ?? "", /272K/);
 });

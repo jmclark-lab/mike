@@ -65,8 +65,11 @@ export const SPONSOR_CI_FRONTIER_MODELS = [
   "claude-opus-5-5",
   "gpt-6-astra",
   "gpt-6.1-sol",
+  "gpt-6.2-astra",
+  "gpt-6.2-sol",
   "gemini-3.1-pro-preview",
   "gemini-4-carbon",
+  "gemini-4-neon",
   "grok-4.7",
   "nvidia/nemotron-3-ultra-550b-a55b",
 ] as const;

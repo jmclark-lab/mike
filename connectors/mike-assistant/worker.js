@@ -187,7 +187,7 @@ __name(logCouncilCompletion, "logCouncilCompletion");
 // Models the ask path may pin. Keep this list aligned with
 // backend/src/lib/connectorModelChoice.ts. Gemini is the council seat.
 // Nemotron is a chat pin only and is not a council seat.
-var CONNECTOR_VERSION = "1.8.7";
+var CONNECTOR_VERSION = "1.8.8";
 var DEFAULT_CHAIN_LABEL = "gemini-4-carbon -> grok-4.7 -> nvidia/nemotron-3-ultra-550b-a55b";
 var ASK_EFFORTS = ["low", "medium", "high", "max"];
 var CONNECTOR_MODEL_CHOICES = [
@@ -195,7 +195,10 @@ var CONNECTOR_MODEL_CHOICES = [
   { id: "claude-opus-5-5", provider: "anthropic", aliases: [] },
   { id: "gpt-6-astra", provider: "openai", aliases: ["openai", "gpt"] },
   { id: "gpt-6.1-sol", provider: "openai", aliases: [] },
+  { id: "gpt-6.2-astra", provider: "openai", aliases: [] },
+  { id: "gpt-6.2-sol", provider: "openai", aliases: [] },
   { id: "gemini-4-carbon", provider: "google", aliases: ["gemini"] },
+  { id: "gemini-4-neon", provider: "google", aliases: [] },
   { id: "grok-4.7", provider: "xai", aliases: ["grok"] },
   { id: "nvidia/nemotron-3-ultra-550b-a55b", provider: "nvidia", aliases: ["nemotron", "nvidia"] },
   { id: "kimi-k3.1-pro", provider: "moonshot", aliases: [] }
@@ -214,7 +217,7 @@ function connectorModelAllowedText() {
 }
 __name(connectorModelAllowedText, "connectorModelAllowedText");
 function connectorModelSchemaDescription() {
-  return "Optional. When set, Mike uses only this model for the whole request: no fallback, no council, no judge, and no other seat, whatever the prompt says. Allowed values: " + connectorModelAllowedText() + ". Aliases: gemini -> gemini-4-carbon (council Gemini 4 Carbon), claude -> claude-fable-5-2, openai and gpt -> gpt-6-astra, grok -> grok-4.7, nemotron and nvidia -> nvidia/nemotron-3-ultra-550b-a55b (not a council seat). gpt-6.1-sol and kimi-k3.1-pro are exact ids with no alias. kimi-k3.1-pro is opt-in: the backend rejects that pin unless KIMI_K31_PRO_ENABLED is exactly true and MOONSHOT_API_KEY is set, and it does not fall back. Omit to keep the default chain " + DEFAULT_CHAIN_LABEL + " (no Claude, no OpenAI, no Kimi), including council keyword routing. Unknown values are rejected with this list. get_mike_answer reports the provider and exact model id that produced the answer, and whether the default chain fell back.";
+  return "Optional. When set, Mike uses only this model for the whole request: no fallback, no council, no judge, and no other seat, whatever the prompt says. Allowed values: " + connectorModelAllowedText() + ". Aliases: gemini -> gemini-4-carbon (council Gemini 4 Carbon), claude -> claude-fable-5-2, openai and gpt -> gpt-6-astra, grok -> grok-4.7, nemotron and nvidia -> nvidia/nemotron-3-ultra-550b-a55b (not a council seat). gpt-6.1-sol, gpt-6.2-astra, gpt-6.2-sol, gemini-4-neon and kimi-k3.1-pro are exact ids with no alias. kimi-k3.1-pro is opt-in: the backend rejects that pin unless KIMI_K31_PRO_ENABLED is exactly true and MOONSHOT_API_KEY is set, and it does not fall back. Omit to keep the default chain " + DEFAULT_CHAIN_LABEL + " (no Claude, no OpenAI, no Kimi), including council keyword routing. Unknown values are rejected with this list. get_mike_answer reports the provider and exact model id that produced the answer, and whether the default chain fell back.";
 }
 __name(connectorModelSchemaDescription, "connectorModelSchemaDescription");
 function resolveConnectorModelChoice(value) {

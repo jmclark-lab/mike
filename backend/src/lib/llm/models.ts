@@ -20,6 +20,7 @@ export const CLAUDE_MAIN_MODELS = [
     "claude-sonnet-4-6",
 ] as const;
 export const GEMINI_MAIN_MODELS = [
+    "gemini-4-neon",
     "gemini-4-argon",
     "gemini-4-carbon",
     "gemini-3.5-flash",
@@ -27,6 +28,8 @@ export const GEMINI_MAIN_MODELS = [
     "gemini-3-flash-preview",
 ] as const;
 export const OPENAI_MAIN_MODELS = [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
     "gpt-6-astra",
     "gpt-6.1-sol",
     "gpt-6-sol",
@@ -60,8 +63,14 @@ export const DEFAULT_SAKANA_MODEL = "fugu-ultra-20260615";
 
 // Mid-tier (used for tabular review) — user picks one in account settings.
 export const CLAUDE_MID_MODELS = ["claude-sonnet-5-5"] as const;
-export const GEMINI_MID_MODELS = ["gemini-3.5-flash", "gemini-3-flash-preview"] as const;
-export const OPENAI_MID_MODELS = ["gpt-5.4"] as const;
+// First entry is the current mid-tier pick. Later entries stay resolvable
+// so a saved account preference still loads.
+export const GEMINI_MID_MODELS = [
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash",
+    "gemini-3-flash-preview",
+] as const;
+export const OPENAI_MID_MODELS = ["gpt-6.2-sol", "gpt-6.1-terra", "gpt-5.4"] as const;
 
 // Low-tier (used for title generation, lightweight extractions) — user picks
 // one in account settings.

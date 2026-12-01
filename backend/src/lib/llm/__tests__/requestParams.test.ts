@@ -286,3 +286,52 @@ test("gpt-6-sol stays on the legacy body, including reasoning effort none", () =
   assert.equal((body.reasoning as { effort?: string }).effort, "none");
   assert.equal(openAIPersistedReasoningContext("gpt-6-astra"), "all_turns");
 });
+
+test("Gemini 4 Neon and Hydrogen use the Gemini 4 shape with Argon caps and a 20-minute timeout", () => {
+  for (const model of ["gemini-4-neon", "gemini-4-hydrogen"]) {
+    const config = buildGeminiRequestConfig({
+      model,
+      streaming: false,
+      maxTokens: 8000,
+      applyThinkingConfig: true,
+      extra: { temperature: 0.2, topK: 4, cachedContent: "cachedContents/x" },
+    });
+    assertAbsent(config, FORBIDDEN_KEYS);
+    assert.equal(config.maxOutputTokens, GEMINI_4_ARGON_MIN_OUTPUT_TOKENS, model);
+    // No effort: thinking_level is omitted so the API default (high) applies.
+    assert.equal(config.thinkingConfig, undefined, model);
+    const streamed = buildGeminiRequestConfig({
+      model,
+      streaming: true,
+      applyThinkingConfig: true,
+      thinkingLevel: "xhigh",
+    });
+    assert.equal(streamed.maxOutputTokens, GEMINI_4_ARGON_STREAM_OUTPUT_TOKENS, model);
+    assert.deepEqual(streamed.thinkingConfig, { includeThoughts: true, thinkingLevel: "xhigh" });
+    assert.equal(geminiClientTimeoutMs(model), GEMINI_4_ARGON_TIMEOUT_MS, model);
+  }
+});
+
+test("GPT-6.2 Astra and Sol drop sampling and logprobs and remap none/minimal to low", () => {
+  for (const model of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+    const body = buildOpenAIResponsesBody({
+      model,
+      input: "Hello",
+      maxTokens: 1024,
+      reasoningEffort: "none",
+      reasoningContext: openAIPersistedReasoningContext(model),
+      temperature: 0.5,
+      top_p: 1,
+      top_logprobs: 3,
+      logprobs: true,
+      include: ["message.output_text.logprobs", "reasoning.encrypted_content"],
+    });
+    assertAbsent(body, ["temperature", "top_p", "top_logprobs", "logprobs"]);
+    assert.deepEqual(body.include, ["reasoning.encrypted_content"]);
+    assert.equal((body.reasoning as { effort?: string }).effort, "low", model);
+    // all_turns is documented only for GPT-5.6 and GPT-6.1 Sol; 6.2 keeps the API default.
+    assert.equal((body.reasoning as { context?: string }).context, undefined, model);
+    const minimal = buildOpenAIResponsesBody({ model, input: "Hi", maxTokens: 512, reasoningEffort: "minimal" });
+    assert.equal((minimal.reasoning as { effort?: string }).effort, "low", model);
+  }
+});

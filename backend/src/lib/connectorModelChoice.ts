@@ -10,7 +10,10 @@ export const CONNECTOR_MODEL_CHOICES = [
   { id: "claude-opus-5-5", provider: "anthropic", aliases: [] as string[] },
   { id: "gpt-6-astra", provider: "openai", aliases: ["openai", "gpt"] },
   { id: "gpt-6.1-sol", provider: "openai", aliases: [] as string[] },
+  { id: "gpt-6.2-astra", provider: "openai", aliases: [] as string[] },
+  { id: "gpt-6.2-sol", provider: "openai", aliases: [] as string[] },
   { id: "gemini-4-carbon", provider: "google", aliases: ["gemini"] },
+  { id: "gemini-4-neon", provider: "google", aliases: [] as string[] },
   { id: "grok-4.7", provider: "xai", aliases: ["grok"] },
   {
     id: "nvidia/nemotron-3-ultra-550b-a55b",

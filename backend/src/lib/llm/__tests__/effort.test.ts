@@ -168,3 +168,39 @@ test("kimi-k3.1-pro maps effort onto reasoning_effort and has no medium", () => 
   assert.equal(body.thinking, undefined);
   assert.equal(body.max_completion_tokens, 32768);
 });
+
+test("gemini-4-neon and gemini-4-hydrogen map max onto thinking_level xhigh", () => {
+  for (const model of ["gemini-4-neon", "gemini-4-hydrogen"]) {
+    assert.equal(geminiThinkingLevel(model), undefined, model);
+    assert.equal(geminiThinkingLevel(model, "low"), "low");
+    assert.equal(geminiThinkingLevel(model, "medium"), "medium");
+    assert.equal(geminiThinkingLevel(model, "high"), "high");
+    assert.equal(geminiThinkingLevel(model, "max"), "xhigh");
+    const omitted = buildGeminiRequestConfig({
+      model,
+      streaming: true,
+      enableThinking: true,
+      applyThinkingConfig: true,
+      thinkingLevel: geminiThinkingLevel(model),
+    });
+    assert.deepEqual(omitted.thinkingConfig, { includeThoughts: true, thinkingLevel: "high" });
+    const max = buildGeminiRequestConfig({
+      model,
+      streaming: false,
+      applyThinkingConfig: true,
+      thinkingLevel: geminiThinkingLevel(model, "max"),
+    });
+    assert.equal((max.thinkingConfig as { thinkingLevel: string }).thinkingLevel, "xhigh");
+    assert.equal(max.maxOutputTokens, 32768);
+  }
+  // Carbon and Argon never receive xhigh.
+  assert.equal(geminiThinkingLevel("gemini-4-carbon", "max"), "high");
+  assert.equal(geminiThinkingLevel("gemini-4-argon", "max"), "high");
+});
+
+test("GPT-6.2 ids cap max at xhigh; gpt-6.1-terra keeps max", () => {
+  assert.equal(openAIReasoningEffort("gpt-6.2-astra", "max"), "xhigh");
+  assert.equal(openAIReasoningEffort("gpt-6.2-sol", "max"), "xhigh");
+  assert.equal(openAIReasoningEffort("gpt-6.1-terra", "max"), "max");
+  assert.equal(openAIReasoningEffort("gpt-6.2-astra", "high"), "high");
+});
