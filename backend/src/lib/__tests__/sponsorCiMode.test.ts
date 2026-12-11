@@ -383,6 +383,8 @@ test("Sponsor-CI frontier allowlist includes Fable 5.2 and keeps 5.1", () => {
   assert.equal(SPONSOR_CI_FRONTIER_MODELS.includes("claude-fable-5-2"), true);
   assert.equal(SPONSOR_CI_FRONTIER_MODELS.includes("claude-fable-5-1"), true);
   assert.equal(SPONSOR_CI_FRONTIER_MODELS.includes("claude-fable-5"), true);
+  assert.equal(SPONSOR_CI_FRONTIER_MODELS.includes("gpt-6.3-astra"), true);
+  assert.equal(SPONSOR_CI_FRONTIER_MODELS.includes("gpt-6.2-astra"), true);
 });
 
 const pinnedKimiReady = {

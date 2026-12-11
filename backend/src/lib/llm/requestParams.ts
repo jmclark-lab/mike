@@ -250,7 +250,7 @@ export function openAIPersistedReasoningContext(
 }
 
 /**
- * Responses API body. GPT-6.1 Sol and GPT-6.2 Astra / Sol do not accept reasoning effort `none`
+ * Responses API body. GPT-6.1 Sol and GPT-6.2 / GPT-6.3 Astra and GPT-6.2 Sol do not accept reasoning effort `none`
  * (use `low`) or `minimal`, and sampling / logprob fields 400 while reasoning
  * is on. GPT-6 Sol keeps its existing body, including `none`.
  */
@@ -357,9 +357,11 @@ export function buildKimiChatBody(params: {
  * Ids that reject sampling / logprob fields while reasoning is on and do not
  * accept reasoning effort `none` (or `minimal`). GPT-6.2 Astra and Sol share
  * GPT-6.1 Sol's migration notes (OpenAI "Using GPT-6.2" guide, 1 Dec 2026).
+ * GPT-6.3 Astra uses that same body so a sampling field cannot 400 the new id.
  */
 const OPENAI_STRICT_REASONING_MODELS = new Set([
   "gpt-6.1-sol",
+  "gpt-6.3-astra",
   "gpt-6.2-astra",
   "gpt-6.2-sol",
 ]);

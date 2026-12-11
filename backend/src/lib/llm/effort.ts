@@ -122,7 +122,7 @@ export function anthropicOutputEffort(
  * OpenAI reasoning.effort. Omitted effort sends no effort field (today's
  * chat body). max is official on gpt-6.1-sol and gpt-6.1-terra. Other
  * OpenAI ids in this repo top out at xhigh (Astra's council value); the
- * GPT-6.2 model pages do not list max, so 6.2 stays on xhigh.
+ * GPT-6.2 and GPT-6.3 Astra pages do not list max, so both stay on xhigh.
  */
 export function openAIReasoningEffort(
   model: string,

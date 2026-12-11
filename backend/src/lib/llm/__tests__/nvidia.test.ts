@@ -101,7 +101,7 @@ describe("NVIDIA Nemotron selectable chat model", { concurrency: false }, () => 
     assert.equal(COUNCIL_MEMBERS.length, 4);
     assert.deepEqual(COUNCIL_MEMBERS, [
       "claude-fable-5-2",
-      "gpt-6.2-astra",
+      "gpt-6.3-astra",
       "gemini-4-carbon",
       "grok-4.7",
     ]);

@@ -198,7 +198,8 @@ test("gemini-4-neon and gemini-4-hydrogen map max onto thinking_level xhigh", ()
   assert.equal(geminiThinkingLevel("gemini-4-argon", "max"), "high");
 });
 
-test("GPT-6.2 ids cap max at xhigh; gpt-6.1-terra keeps max", () => {
+test("GPT-6.2 and GPT-6.3 Astra cap max at xhigh; gpt-6.1-terra keeps max", () => {
+  assert.equal(openAIReasoningEffort("gpt-6.3-astra", "max"), "xhigh");
   assert.equal(openAIReasoningEffort("gpt-6.2-astra", "max"), "xhigh");
   assert.equal(openAIReasoningEffort("gpt-6.2-sol", "max"), "xhigh");
   assert.equal(openAIReasoningEffort("gpt-6.1-terra", "max"), "max");

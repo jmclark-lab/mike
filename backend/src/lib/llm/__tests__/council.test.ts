@@ -23,8 +23,8 @@ test("default council seats are four providers including Fable 5.2 and Grok 4.7"
   assert.equal(seats[0].model, "claude-fable-5-2");
   assert.equal(seats[0].label, "Fable 5.2");
   assert.equal(seats[1].provider, "openai");
-  assert.equal(seats[1].model, "gpt-6.2-astra");
-  assert.equal(seats[1].label, "GPT-6.2 Astra");
+  assert.equal(seats[1].model, "gpt-6.3-astra");
+  assert.equal(seats[1].label, "GPT-6.3 Astra");
   assert.equal(seats[1].reasoningEffort, "xhigh");
   assert.equal(seats[2].provider, "google");
   assert.equal(seats[2].model, "gemini-4-carbon");
@@ -44,7 +44,7 @@ test("default council seats are four providers including Fable 5.2 and Grok 4.7"
   assert.equal(COUNCIL_MEMBERS.length, 4);
   assert.deepEqual(COUNCIL_MEMBERS, [
     "claude-fable-5-2",
-    "gpt-6.2-astra",
+    "gpt-6.3-astra",
     "gemini-4-carbon",
     "grok-4.7",
   ]);
@@ -214,7 +214,7 @@ test("the Anthropic council call receives the raised token budget", async () => 
   await conveneCouncilWithCompleter(
     { question: "Review this matter." },
     async ({ model, maxTokens }) => {
-      if (model === "claude-fable-5-2" || model === "gpt-6.2-astra") {
+      if (model === "claude-fable-5-2" || model === "gpt-6.3-astra") {
         observed.set(model, maxTokens);
       }
       return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
@@ -223,7 +223,7 @@ test("the Anthropic council call receives the raised token budget", async () => 
   );
 
   assert.equal(observed.get("claude-fable-5-2"), 32000);
-  assert.equal(observed.get("gpt-6.2-astra"), 16384);
+  assert.equal(observed.get("gpt-6.3-astra"), 16384);
   assert.equal(observed.has("fugu-ultra-20260615"), false);
 });
 
@@ -246,7 +246,7 @@ test("the OpenAI council call receives the Astra reasoning and token budget", as
   await conveneCouncilWithCompleter(
     { question: "Review this matter." },
     async ({ model, reasoningEffort, maxTokens }) => {
-      if (model === "gpt-6.2-astra") observed = { reasoningEffort, maxTokens };
+      if (model === "gpt-6.3-astra") observed = { reasoningEffort, maxTokens };
       return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
     },
     noDelay,
@@ -327,7 +327,7 @@ test("min_quorum=3 with one empty seat still judges the successful opinions", as
   assert.doesNotMatch(result.finalAnswer, /mandatory 4\/4/);
   assert.match(judgeUser, /FAILED SEATS/);
   assert.match(judgeUser, /Fable 5\.2/);
-  assert.match(judgeUser, /Answer from gpt-6\.2-astra/);
+  assert.match(judgeUser, /Answer from gpt-6\.3-astra/);
   assert.doesNotMatch(judgeUser, /fugu-/);
   assert.doesNotMatch(judgeUser, /Answer from claude-fable-5-2/);
   assert.match(judgeSystem, /do not invent/i);
@@ -473,14 +473,14 @@ test("duplicate model configuration is rejected before any provider call", async
   assert.equal(calls, 0);
 });
 
-test("OpenAI seat defaults to GPT-6.2 Astra; Sponsor-CI ignores a rollback override; label follows the model", () => {
+test("OpenAI seat defaults to GPT-6.3 Astra; Sponsor-CI ignores a rollback override; label follows the model", () => {
   const locked = resolveCouncilSeats({
     SPONSOR_CI_MODE: "true",
     COUNCIL_OPENAI_MODEL: "gpt-6-astra",
     COUNCIL_OPENAI_MAX_TOKENS: "200000",
   });
-  assert.equal(locked[1].model, "gpt-6.2-astra");
-  assert.equal(locked[1].label, "GPT-6.2 Astra");
+  assert.equal(locked[1].model, "gpt-6.3-astra");
+  assert.equal(locked[1].label, "GPT-6.3 Astra");
   assert.equal(locked[1].reasoningEffort, "xhigh");
   // Output clamp is unchanged: 1000..64000.
   assert.equal(locked[1].maxTokens, 64000);
@@ -489,10 +489,53 @@ test("OpenAI seat defaults to GPT-6.2 Astra; Sponsor-CI ignores a rollback overr
   const rollback = resolveCouncilSeats({ COUNCIL_OPENAI_MODEL: "gpt-6-astra" });
   assert.equal(rollback[1].model, "gpt-6-astra");
   assert.equal(rollback[1].label, "GPT-6 Astra");
+  const previous = resolveCouncilSeats({ COUNCIL_OPENAI_MODEL: "gpt-6.2-astra" });
+  assert.equal(previous[1].model, "gpt-6.2-astra");
+  assert.equal(previous[1].label, "GPT-6.2 Astra");
 
   // Gemini seat, Grok seat and judge are unchanged.
   const seats = resolveCouncilSeats({});
   assert.equal(seats[2].model, "gemini-4-carbon");
   assert.equal(seats[3].model, "grok-4.7");
   assert.equal(COUNCIL_JUDGE, "claude-opus-5-5");
+});
+
+test("an OpenAI rejection of gpt-6.3-astra continues that seat on gpt-6.2-astra", async () => {
+  const seen: string[] = [];
+  const result = await conveneCouncilWithCompleter(
+    { question: "Review this matter." },
+    async ({ model }) => {
+      seen.push(model);
+      if (model === "gpt-6.3-astra") {
+        throw new Error(
+          'OpenAI request failed (404): {"error":{"code":"model_not_found","message":"The model gpt-6.3-astra does not exist"}}',
+        );
+      }
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    noDelay,
+  );
+  assert.equal(seen.filter((model) => model === "gpt-6.3-astra").length, 1);
+  assert.equal(seen.includes("gpt-6.2-astra"), true);
+  const openai = result.members.find((member) => member.model === "gpt-6.2-astra");
+  assert.equal(openai?.ok, true);
+  assert.equal(openai?.label, "GPT-6.2 Astra");
+  assert.equal(result.members.some((member) => member.model === "gpt-6.3-astra"), false);
+  assert.match(result.finalAnswer, /GPT-6\.2 Astra/);
+  assert.doesNotMatch(result.finalAnswer, /GPT-6\.3 Astra/);
+});
+
+test("a timeout on the OpenAI seat does not substitute gpt-6.2-astra", async () => {
+  const seen: string[] = [];
+  await conveneCouncilWithCompleter(
+    { question: "Review this matter.", minQuorum: 3 },
+    async ({ model }) => {
+      seen.push(model);
+      if (model === "gpt-6.3-astra") throw new Error("OpenAI request failed (504): timed out");
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    { ...noDelay, maxAttempts: 2 },
+  );
+  assert.equal(seen.filter((model) => model === "gpt-6.3-astra").length, 2);
+  assert.equal(seen.includes("gpt-6.2-astra"), false);
 });

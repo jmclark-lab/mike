@@ -5,7 +5,8 @@
  * Gemini 4 Argon and Carbon changed rate on 2026-12-01. Other entries are the
  * base (short-context) rate; see `note` when a model has a second band.
  * Verified against ai.google.dev/gemini-api/docs/pricing and
- * platform.openai.com/docs/pricing on 2026-12-01.
+ * platform.openai.com/docs/pricing on 2026-12-01. gpt-6.3-astra (released
+ * 2026-12-11) uses the same short-context rate as gpt-6.2-astra.
  */
 
 export type TokenPrice = {
@@ -66,6 +67,13 @@ export const MODEL_TOKEN_PRICES: Record<string, readonly TokenPrice[]> = {
       inputUsdPerMillion: 1.5,
       outputUsdPerMillion: 7.5,
       note: "Paid tier, output includes thinking tokens. Context cache $0.075 / 1M, implicit only.",
+    },
+  ],
+  "gpt-6.3-astra": [
+    {
+      inputUsdPerMillion: 8,
+      outputUsdPerMillion: 40,
+      note: "Same published short-context rate as gpt-6.2-astra ($8 input / $40 output per 1M), released 2026-12-11.",
     },
   ],
   "gpt-6.2-astra": [
