@@ -312,8 +312,8 @@ test("Gemini 4 Neon and Hydrogen use the Gemini 4 shape with Argon caps and a 20
   }
 });
 
-test("GPT-6.2 Astra and Sol drop sampling and logprobs and remap none/minimal to low", () => {
-  for (const model of ["gpt-6.2-astra", "gpt-6.2-sol"]) {
+test("GPT-6.3 Astra, GPT-6.2 Astra, and GPT-6.2 Sol drop sampling and logprobs and remap none/minimal to low", () => {
+  for (const model of ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"]) {
     const body = buildOpenAIResponsesBody({
       model,
       input: "Hello",

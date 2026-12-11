@@ -31,6 +31,7 @@ import type {
     UserApiKeys,
 } from "./types";
 import { isGroundingEnabled, buildGroundingContext } from "../hybridSearch";
+import { insertOpenAIFlagshipFallback } from "./openaiModelRejection";
 
 export * from "./types";
 export * from "./models";
@@ -442,12 +443,20 @@ export async function runChatModelAttempts(args: {
             });
             return result;
         } catch (err) {
-            const failure = strict ? strictModelFailure(model, err) : err;
+            const inserted = insertOpenAIFlagshipFallback(chain, i, err);
+            const terminal = (strict && !inserted) || i === chain.length - 1;
+            const failure = strict && !inserted ? strictModelFailure(model, err) : err;
             lastError = failure;
             skipped.push(skippedHop(model, err));
-            if (!strict && !isLast && isRetryableError(err)) {
-                markModelUnhealthy(model);
-                console.warn(`[llm] ${model} failed (${err instanceof Error ? err.message : String(err)}); falling back to ${chain[i + 1]}`);
+            if (!terminal && (inserted || (!strict && isRetryableError(err)))) {
+                if (!strict) markModelUnhealthy(model);
+                const next = chain[i + 1];
+                const detail = err instanceof Error ? err.message : String(err);
+                console.warn(
+                    inserted
+                        ? `[llm] OpenAI rejected ${model}; falling back to ${next}`
+                        : `[llm] ${model} failed (${detail}); falling back to ${next}`,
+                );
                 continue;
             }
             logLlmCall({
@@ -566,11 +575,19 @@ export async function completeText(params: {
             });
             return result;
         } catch (err) {
+            const inserted = insertOpenAIFlagshipFallback(chain, i, err);
+            const terminal = !inserted && isLast;
             lastError = err;
             skipped.push(skippedHop(model, err));
-            if (!isLast && isRetryableError(err)) {
+            if (!terminal && (inserted || isRetryableError(err))) {
                 markModelUnhealthy(model);
-                console.warn(`[llm] ${model} failed in completeText (${err instanceof Error ? err.message : String(err)}); falling back to ${chain[i + 1]}`);
+                const next = chain[i + 1];
+                const detail = err instanceof Error ? err.message : String(err);
+                console.warn(
+                    inserted
+                        ? `[llm] OpenAI rejected ${model} in completeText; falling back to ${next}`
+                        : `[llm] ${model} failed in completeText (${detail}); falling back to ${next}`,
+                );
                 continue;
             }
             logLlmCall({

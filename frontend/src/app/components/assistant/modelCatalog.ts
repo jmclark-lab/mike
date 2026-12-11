@@ -18,6 +18,7 @@ export const MODELS: ModelOption[] = [
     { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash", group: "Google" },
     { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro", group: "Google" },
     { id: "gemini-3-flash-preview", label: "Gemini 3 Flash", group: "Google" },
+    { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", group: "OpenAI" },
     { id: "gpt-6.2-astra", label: "GPT-6.2 Astra", group: "OpenAI" },
     { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", group: "OpenAI" },
     { id: "gpt-6-astra", label: "GPT-6 Astra", group: "OpenAI" },

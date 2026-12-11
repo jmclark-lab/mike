@@ -2,7 +2,9 @@
  * Model "council" for Mike Legal AI.
  *
  * Four named, provider-diverse seats always fan out. Sakana / Fugu is not a
- * seat. Failed seats are retried using the same model (never substituted).
+ * seat. Failed seats are retried using the same model (never substituted),
+ * except when OpenAI rejects gpt-6.3-astra: that seat continues on
+ * gpt-6.2-astra and the result names the model that answered.
  * The judge runs only after `respondedCount >= minQuorum` (env
  * `COUNCIL_MIN_QUORUM`, default 4, clamp 1–4). Below that, a structured
  * `CouncilQuorumError` is thrown and the judge is never invoked. Partial
@@ -13,6 +15,10 @@ import type { ReasoningEffort, UserApiKeys } from "./types";
 import { OUTBOUND_ATTRIBUTION_RULE } from "../outboundAttribution";
 import { isSponsorCiMode } from "../sponsorCiMode";
 import { isNvidiaModelId, isOrchestratorModelId } from "./models";
+import {
+  isOpenAIModelRejected,
+  openAIFlagshipFallback,
+} from "./openaiModelRejection";
 import { GEMINI_4_CARBON_MAX_OUTPUT_TOKENS } from "./requestParams";
 
 export interface CouncilSeat {
@@ -32,8 +38,8 @@ const DEFAULT_COUNCIL_SEATS: readonly CouncilSeat[] = [
   },
   {
     provider: "openai",
-    model: "gpt-6-astra",
-    label: "GPT-6 Astra",
+    model: "gpt-6.3-astra",
+    label: "GPT-6.3 Astra",
     reasoningEffort: "xhigh",
     // OpenAI reasoning tokens count against max_output_tokens. Xhigh needs a
     // materially larger budget or the response can end before emitting text.
@@ -57,6 +63,24 @@ const DEFAULT_COUNCIL_SEATS: readonly CouncilSeat[] = [
 ] as const;
 
 export const COUNCIL_SEAT_COUNT = DEFAULT_COUNCIL_SEATS.length;
+
+/**
+ * Labels for OpenAI seat ids an operator may still set through
+ * COUNCIL_OPENAI_MODEL (Sponsor-CI off only). Keeps a rollback to
+ * gpt-6.2-astra or gpt-6-astra from reporting the 6.3 label. Unknown ids
+ * show the raw id.
+ */
+const OPENAI_SEAT_LABELS: Record<string, string> = {
+  "gpt-6.3-astra": "GPT-6.3 Astra",
+  "gpt-6.2-astra": "GPT-6.2 Astra",
+  "gpt-6-astra": "GPT-6 Astra",
+  "gpt-6.2-sol": "GPT-6.2 Sol",
+  "gpt-6.1-sol": "GPT-6.1 Sol",
+};
+
+function openAISeatLabel(model: string): string {
+  return OPENAI_SEAT_LABELS[model] ?? model;
+}
 export const COUNCIL_JUDGE = "claude-opus-5-5";
 export const COUNCIL_MEMBERS = DEFAULT_COUNCIL_SEATS.map((seat) => seat.model);
 
@@ -255,6 +279,10 @@ export function resolveCouncilSeats(
     if (!requested || isNvidiaModelId(requested) || isOrchestratorModelId(requested)) return fallback;
     return requested;
   };
+  const openAIModel = seatModel(
+    env.COUNCIL_OPENAI_MODEL,
+    DEFAULT_COUNCIL_SEATS[1].model,
+  );
   return [
     {
       ...DEFAULT_COUNCIL_SEATS[0],
@@ -272,7 +300,8 @@ export function resolveCouncilSeats(
     },
     {
       ...DEFAULT_COUNCIL_SEATS[1],
-      model: seatModel(env.COUNCIL_OPENAI_MODEL, DEFAULT_COUNCIL_SEATS[1].model),
+      model: openAIModel,
+      label: openAISeatLabel(openAIModel),
       reasoningEffort: "xhigh",
       maxTokens: intFromRecord(
         env,
@@ -345,19 +374,20 @@ async function obtainRequiredAnswer(params: {
   sleepFn: (ms: number) => Promise<void>;
   onProgress?: (msg: string) => void;
 }): Promise<CouncilMemberResult> {
+  let seat = params.seat;
   let lastError = "no answer";
   for (let attempt = 1; attempt <= params.maxAttempts; attempt++) {
     try {
       params.onProgress?.(
-        `${params.seat.label}: attempt ${attempt}/${params.maxAttempts}`,
+        `${seat.label}: attempt ${attempt}/${params.maxAttempts}`,
       );
       const answer = await params.complete({
-        model: params.seat.model,
+        model: seat.model,
         systemPrompt: params.systemPrompt,
         user: params.user,
         maxTokens: params.maxTokens,
         apiKeys: params.apiKeys,
-        reasoningEffort: params.seat.reasoningEffort,
+        reasoningEffort: seat.reasoningEffort,
       });
       if (!answer?.trim()) throw new Error("empty response");
       const trimmed = answer.trim();
@@ -365,9 +395,9 @@ async function obtainRequiredAnswer(params: {
         phase: "member",
         site: "obtainRequiredAnswer",
         ok: true,
-        seat_id: params.seat.model,
-        model: params.seat.model,
-        label: params.seat.label,
+        seat_id: seat.model,
+        model: seat.model,
+        label: seat.label,
         attempts: attempt,
         returned_at: new Date().toISOString(),
         answer_chars: trimmed.length,
@@ -375,21 +405,37 @@ async function obtainRequiredAnswer(params: {
         error: null,
       });
       return {
-        model: params.seat.model,
-        label: params.seat.label,
+        model: seat.model,
+        label: seat.label,
         answer: trimmed,
         ok: true,
         attempts: attempt,
       };
     } catch (error) {
       lastError = errorMessage(error);
+      const fallback = openAIFlagshipFallback(seat.model);
+      if (fallback && isOpenAIModelRejected(error)) {
+        logCouncil({
+          phase: "openai_model_rejected",
+          site: "obtainRequiredAnswer",
+          ok: false,
+          seat_id: seat.model,
+          model: seat.model,
+          fallback,
+          error: lastError,
+        });
+        seat = { ...seat, model: fallback, label: openAISeatLabel(fallback) };
+        // The rejected id is not a failed attempt against the fallback.
+        attempt -= 1;
+        continue;
+      }
       logCouncil({
         phase: "member_attempt",
         site: "obtainRequiredAnswer",
         ok: false,
-        seat_id: params.seat.model,
-        model: params.seat.model,
-        label: params.seat.label,
+        seat_id: seat.model,
+        model: seat.model,
+        label: seat.label,
         attempt,
         max_attempts: params.maxAttempts,
         returned_at: new Date().toISOString(),
@@ -405,8 +451,8 @@ async function obtainRequiredAnswer(params: {
   }
 
   return {
-    model: params.seat.model,
-    label: params.seat.label,
+    model: seat.model,
+    label: seat.label,
     answer: "",
     ok: false,
     attempts: params.maxAttempts,

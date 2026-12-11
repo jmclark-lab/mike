@@ -187,15 +187,16 @@ __name(logCouncilCompletion, "logCouncilCompletion");
 // Models the ask path may pin. Keep this list aligned with
 // backend/src/lib/connectorModelChoice.ts. Gemini is the council seat.
 // Nemotron is a chat pin only and is not a council seat.
-var CONNECTOR_VERSION = "1.8.8";
+var CONNECTOR_VERSION = "1.8.10";
 var DEFAULT_CHAIN_LABEL = "gemini-4-carbon -> grok-4.7 -> nvidia/nemotron-3-ultra-550b-a55b";
 var ASK_EFFORTS = ["low", "medium", "high", "max"];
 var CONNECTOR_MODEL_CHOICES = [
   { id: "claude-fable-5-2", provider: "anthropic", aliases: ["claude"] },
   { id: "claude-opus-5-5", provider: "anthropic", aliases: [] },
-  { id: "gpt-6-astra", provider: "openai", aliases: ["openai", "gpt"] },
-  { id: "gpt-6.1-sol", provider: "openai", aliases: [] },
+  { id: "gpt-6.3-astra", provider: "openai", aliases: ["openai", "gpt"] },
   { id: "gpt-6.2-astra", provider: "openai", aliases: [] },
+  { id: "gpt-6-astra", provider: "openai", aliases: [] },
+  { id: "gpt-6.1-sol", provider: "openai", aliases: [] },
   { id: "gpt-6.2-sol", provider: "openai", aliases: [] },
   { id: "gemini-4-carbon", provider: "google", aliases: ["gemini"] },
   { id: "gemini-4-neon", provider: "google", aliases: [] },
@@ -217,7 +218,7 @@ function connectorModelAllowedText() {
 }
 __name(connectorModelAllowedText, "connectorModelAllowedText");
 function connectorModelSchemaDescription() {
-  return "Optional. When set, Mike uses only this model for the whole request: no fallback, no council, no judge, and no other seat, whatever the prompt says. Allowed values: " + connectorModelAllowedText() + ". Aliases: gemini -> gemini-4-carbon (council Gemini 4 Carbon), claude -> claude-fable-5-2, openai and gpt -> gpt-6-astra, grok -> grok-4.7, nemotron and nvidia -> nvidia/nemotron-3-ultra-550b-a55b (not a council seat). gpt-6.1-sol, gpt-6.2-astra, gpt-6.2-sol, gemini-4-neon and kimi-k3.1-pro are exact ids with no alias. kimi-k3.1-pro is opt-in: the backend rejects that pin unless KIMI_K31_PRO_ENABLED is exactly true and MOONSHOT_API_KEY is set, and it does not fall back. Omit to keep the default chain " + DEFAULT_CHAIN_LABEL + " (no Claude, no OpenAI, no Kimi), including council keyword routing. Unknown values are rejected with this list. get_mike_answer reports the provider and exact model id that produced the answer, and whether the default chain fell back.";
+  return "Optional. When set, Mike uses only this model for the whole request: no fallback, no council, no judge, and no other seat, whatever the prompt says. Allowed values: " + connectorModelAllowedText() + ". Aliases: gemini -> gemini-4-carbon (council Gemini 4 Carbon), claude -> claude-fable-5-2, openai and gpt -> gpt-6.3-astra (council GPT-6.3 Astra). If OpenAI rejects gpt-6.3-astra, the backend uses gpt-6.2-astra and reports that id. grok -> grok-4.7, nemotron and nvidia -> nvidia/nemotron-3-ultra-550b-a55b (not a council seat). gpt-6.2-astra, gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol, gemini-4-neon and kimi-k3.1-pro are exact ids with no alias. kimi-k3.1-pro is opt-in: the backend rejects that pin unless KIMI_K31_PRO_ENABLED is exactly true and MOONSHOT_API_KEY is set, and it does not fall back. Omit to keep the default chain " + DEFAULT_CHAIN_LABEL + " (no Claude, no OpenAI, no Kimi), including council keyword routing. Unknown values are rejected with this list. get_mike_answer reports the provider and exact model id that produced the answer, and whether the default chain fell back.";
 }
 __name(connectorModelSchemaDescription, "connectorModelSchemaDescription");
 function resolveConnectorModelChoice(value) {
@@ -562,7 +563,7 @@ var worker_default = {
           tools: [
             {
               name: "ask_mike",
-              description: "Start a Mike Legal AI review — bioaccess\xAE contract and Latin-American regulatory legal analysis (NDAs, MSAs, work orders, distribution/IDE/CRO agreements). Paste the full legal question and any contract/clause text as 'prompt'. Optional 'model' pins one model with no fallback (gemini-4-carbon / gemini, claude-fable-5-2 / claude, claude-opus-5-5, gpt-6-astra / openai / gpt, gpt-6.1-sol, grok-4.7 / grok, nvidia/nemotron-3-ultra-550b-a55b / nemotron / nvidia, kimi-k3.1-pro). Omit model to keep the default chain " + DEFAULT_CHAIN_LABEL + ". kimi-k3.1-pro is opt-in and is rejected unless the backend flag KIMI_K31_PRO_ENABLED is exactly true and MOONSHOT_API_KEY is set. Optional 'effort' is low, medium, high, or max. Returns a job_id immediately; then poll get_mike_answer until the analysis is ready. Complex reviews can take 5–30+ minutes; the job retries automatically so keep polling. get_mike_answer reports the provider and exact model id that produced the answer.",
+              description: "Start a Mike Legal AI review — bioaccess\xAE contract and Latin-American regulatory legal analysis (NDAs, MSAs, work orders, distribution/IDE/CRO agreements). Paste the full legal question and any contract/clause text as 'prompt'. Optional 'model' pins one model with no fallback (gemini-4-carbon / gemini, claude-fable-5-2 / claude, claude-opus-5-5, gpt-6.3-astra / openai / gpt, gpt-6.2-astra, gpt-6-astra, gpt-6.1-sol, grok-4.7 / grok, nvidia/nemotron-3-ultra-550b-a55b / nemotron / nvidia, kimi-k3.1-pro). Omit model to keep the default chain " + DEFAULT_CHAIN_LABEL + ". kimi-k3.1-pro is opt-in and is rejected unless the backend flag KIMI_K31_PRO_ENABLED is exactly true and MOONSHOT_API_KEY is set. Optional 'effort' is low, medium, high, or max. Returns a job_id immediately; then poll get_mike_answer until the analysis is ready. Complex reviews can take 5–30+ minutes; the job retries automatically so keep polling. get_mike_answer reports the provider and exact model id that produced the answer.",
               inputSchema: {
                 type: "object",
                 properties: {

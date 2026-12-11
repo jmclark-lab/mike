@@ -78,7 +78,8 @@ test("frontier refresh adds verified selectable ids and moves Claude tiers", () 
     "gemini-4-argon",
   );
 
-  assert.equal(OPENAI_MAIN_MODELS[0], "gpt-6.2-astra");
+  assert.equal(OPENAI_MAIN_MODELS[0], "gpt-6.3-astra");
+  assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6.2-astra"), true);
   assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6-astra"), true);
   assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6.1-sol"), true);
   assert.equal(OPENAI_MAIN_MODELS.includes("gpt-6-sol"), true);
@@ -109,7 +110,7 @@ test("frontier refresh adds verified selectable ids and moves Claude tiers", () 
   assert.equal(DEFAULT_MAIN_MODEL, "gemini-4-carbon");
   assert.deepEqual(COUNCIL_MEMBERS, [
     "claude-fable-5-2",
-    "gpt-6-astra",
+    "gpt-6.3-astra",
     "gemini-4-carbon",
     "grok-4.7",
   ]);
@@ -145,6 +146,7 @@ test("gemini-4-argon price is $2/$10 through Nov 30 and $4/$20 from Dec 1", () =
 
 test("December 2026 refresh: new ids resolve, tiers lead with the new mid models", () => {
   for (const id of [
+    "gpt-6.3-astra",
     "gpt-6.2-astra",
     "gpt-6.2-sol",
     "gpt-6.1-terra",
@@ -177,6 +179,7 @@ test("December 2026 prices match the provider pricing pages", () => {
     const p = tokenPriceForModel(id, on);
     return p ? [p.inputUsdPerMillion, p.outputUsdPerMillion] : null;
   };
+  assert.deepEqual(rate("gpt-6.3-astra"), [8, 40]);
   assert.deepEqual(rate("gpt-6.2-astra"), [8, 40]);
   assert.deepEqual(rate("gpt-6.2-sol"), [2, 10]);
   assert.deepEqual(rate("gpt-6.1-terra"), [1, 5]);

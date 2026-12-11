@@ -36,6 +36,12 @@ afterEach(() => {
 });
 
 test("connector model aliases resolve to the current ids", () => {
+  // Exact rollback ids stay pinnable after the alias moves to GPT-6.3 Astra.
+  assert.deepEqual(parseConnectorModelChoice("gpt-6-astra"), {
+    ok: true,
+    model: "gpt-6-astra",
+    provider: "openai",
+  });
   assert.deepEqual(parseConnectorModelChoice(undefined), {
     ok: true,
     model: undefined,
@@ -51,14 +57,24 @@ test("connector model aliases resolve to the current ids", () => {
     model: "claude-fable-5-2",
     provider: "anthropic",
   });
+  assert.deepEqual(parseConnectorModelChoice("gpt-6.2-astra"), {
+    ok: true,
+    model: "gpt-6.2-astra",
+    provider: "openai",
+  });
+  assert.deepEqual(parseConnectorModelChoice("gpt-6.3-astra"), {
+    ok: true,
+    model: "gpt-6.3-astra",
+    provider: "openai",
+  });
   assert.deepEqual(parseConnectorModelChoice("openai"), {
     ok: true,
-    model: "gpt-6-astra",
+    model: "gpt-6.3-astra",
     provider: "openai",
   });
   assert.deepEqual(parseConnectorModelChoice("gpt"), {
     ok: true,
-    model: "gpt-6-astra",
+    model: "gpt-6.3-astra",
     provider: "openai",
   });
   assert.deepEqual(parseConnectorModelChoice("grok"), {
@@ -127,6 +143,41 @@ test("omitting model keeps the default chain, including under Sponsor-CI", () =>
     chain.models.some((id) => id.startsWith("claude") || id.startsWith("gpt-")),
     false,
   );
+});
+
+test("a strict pin of gpt-6.3-astra falls back only when the API rejects the model", async () => {
+  const seen: string[] = [];
+  const result = await runChatModelAttempts({
+    models: ["gpt-6.3-astra"],
+    strict: true,
+    invoke: async (model) => {
+      seen.push(model);
+      if (model === "gpt-6.3-astra") {
+        throw new Error(
+          'OpenAI request failed (404): {"error":{"code":"model_not_found","message":"The model gpt-6.3-astra does not exist"}}',
+        );
+      }
+      return { fullText: "reviewed" };
+    },
+  });
+  assert.deepEqual(seen, ["gpt-6.3-astra", "gpt-6.2-astra"]);
+  assert.equal(result.providerMetadata?.model_name, "gpt-6.2-astra");
+  assert.equal(result.providerMetadata?.fallback_depth, 1);
+
+  const timed: string[] = [];
+  await assert.rejects(
+    () =>
+      runChatModelAttempts({
+        models: ["gpt-6.3-astra"],
+        strict: true,
+        invoke: async (model) => {
+          timed.push(model);
+          throw new Error("OpenAI request failed (504): timed out");
+        },
+      }),
+    /Model gpt-6\.3-astra failed with no fallback/,
+  );
+  assert.deepEqual(timed, ["gpt-6.3-astra"]);
 });
 
 test("an explicit model is the only attempt and a failure does not fall back", async () => {

@@ -10,7 +10,8 @@ test("ModelToggle list puts the verified frontier ids in picker order", () => {
   assert.equal(MODELS[0]?.id, "claude-fable-5-1");
   assert.equal(ids("Google")[0], "gemini-4-neon");
   assert.equal(ids("Google")[1], "gemini-4-argon");
-  assert.deepEqual(ids("OpenAI").slice(0, 5), [
+  assert.deepEqual(ids("OpenAI").slice(0, 6), [
+    "gpt-6.3-astra",
     "gpt-6.2-astra",
     "gpt-6.2-sol",
     "gpt-6-astra",
