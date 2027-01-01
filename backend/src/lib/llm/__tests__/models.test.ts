@@ -12,6 +12,7 @@ import {
   OPENAI_MAIN_MODELS,
   OPENAI_MID_MODELS,
   FUGU_MAIN_MODELS,
+  MODEL_CONTEXT_TOKENS,
   resolveModel,
 } from "../models";
 import { COUNCIL_JUDGE, COUNCIL_MEMBERS } from "../council";
@@ -70,7 +71,8 @@ test("title/low tier uses stable gemini-3.1-flash-lite; retired preview id falls
 });
 
 test("frontier refresh adds verified selectable ids and moves Claude tiers", () => {
-  assert.equal(GEMINI_MAIN_MODELS[0], "gemini-4-neon");
+  assert.equal(GEMINI_MAIN_MODELS[0], "gemini-helium");
+  assert.equal(GEMINI_MAIN_MODELS[1], "gemini-4-neon");
   assert.equal(GEMINI_MAIN_MODELS.includes("gemini-4-argon"), true);
   assert.equal(GEMINI_MAIN_MODELS.includes("gemini-4-carbon"), true);
   assert.equal(
@@ -95,7 +97,7 @@ test("frontier refresh adds verified selectable ids and moves Claude tiers", () 
     CLAUDE_MAIN_MODELS.indexOf("claude-sonnet-5-5") <
       CLAUDE_MAIN_MODELS.indexOf("claude-sonnet-4-6"),
   );
-  assert.deepEqual([...CLAUDE_MID_MODELS], ["claude-sonnet-5-5"]);
+  assert.deepEqual([...CLAUDE_MID_MODELS], ["claude-sonnet-5-6", "claude-sonnet-5-5"]);
   assert.deepEqual([...CLAUDE_LOW_MODELS], ["claude-haiku-5-5"]);
   assert.equal(
     resolveModel("claude-haiku-5-5", DEFAULT_TITLE_MODEL),
@@ -166,10 +168,67 @@ test("December 2026 refresh: new ids resolve, tiers lead with the new mid models
 });
 
 test("retired Sakana Fugu ids are not selectable", () => {
+  const catalogs = [
+    ...CLAUDE_MAIN_MODELS,
+    ...CLAUDE_MID_MODELS,
+    ...CLAUDE_LOW_MODELS,
+    ...GEMINI_MAIN_MODELS,
+    ...GEMINI_MID_MODELS,
+    ...OPENAI_MAIN_MODELS,
+    ...OPENAI_MID_MODELS,
+  ];
   for (const id of FUGU_MAIN_MODELS) {
     assert.equal(resolveModel(id, DEFAULT_MAIN_MODEL), DEFAULT_MAIN_MODEL, id);
     assert.equal(resolveModel(id, DEFAULT_TITLE_MODEL), DEFAULT_TITLE_MODEL, id);
+    assert.equal(catalogs.includes(id as never), false, id);
   }
+});
+
+test("January 2027 frontier ids resolve, price, and lead the Claude mid tier", () => {
+  assert.ok(
+    CLAUDE_MAIN_MODELS.indexOf("claude-opus-5-6") <
+      CLAUDE_MAIN_MODELS.indexOf("claude-opus-5-5"),
+  );
+  assert.ok(
+    CLAUDE_MAIN_MODELS.indexOf("claude-sonnet-5-6") <
+      CLAUDE_MAIN_MODELS.indexOf("claude-sonnet-5-5"),
+  );
+  assert.equal(GEMINI_MAIN_MODELS[0], "gemini-helium");
+  assert.deepEqual([...CLAUDE_MID_MODELS], ["claude-sonnet-5-6", "claude-sonnet-5-5"]);
+  for (const id of ["claude-opus-5-6", "claude-sonnet-5-6", "gemini-helium"] as const) {
+    assert.equal(resolveModel(id, DEFAULT_MAIN_MODEL), id, id);
+  }
+  // Saved Sonnet 5.5 mid-tier preferences still load.
+  assert.equal(resolveModel("claude-sonnet-5-5", "claude-sonnet-5-6"), "claude-sonnet-5-5");
+  assert.deepEqual(
+    [
+      tokenPriceForModel("claude-opus-5-6")?.inputUsdPerMillion,
+      tokenPriceForModel("claude-opus-5-6")?.outputUsdPerMillion,
+    ],
+    [4, 20],
+  );
+  assert.deepEqual(
+    [
+      tokenPriceForModel("claude-sonnet-5-6")?.inputUsdPerMillion,
+      tokenPriceForModel("claude-sonnet-5-6")?.outputUsdPerMillion,
+    ],
+    [2, 10],
+  );
+  assert.deepEqual(
+    [
+      tokenPriceForModel("gemini-helium")?.inputUsdPerMillion,
+      tokenPriceForModel("gemini-helium")?.outputUsdPerMillion,
+    ],
+    [1.5, 7.5],
+  );
+  assert.equal(MODEL_CONTEXT_TOKENS["claude-opus-5-6"], 1_000_000);
+  assert.equal(MODEL_CONTEXT_TOKENS["claude-sonnet-5-6"], 1_000_000);
+  assert.equal(MODEL_CONTEXT_TOKENS["gemini-helium"], 1_048_576);
+  assert.match(tokenPriceForModel("gemini-helium")?.note ?? "", /minimal/);
+  assert.match(tokenPriceForModel("gemini-helium")?.note ?? "", /xhigh/);
+  // Council judge and the unpinned primary stay on the previous ids.
+  assert.equal(COUNCIL_JUDGE, "claude-opus-5-5");
+  assert.equal(DEFAULT_MAIN_MODEL, "gemini-4-carbon");
 });
 
 test("December 2026 prices match the provider pricing pages", () => {

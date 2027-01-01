@@ -10,12 +10,26 @@ export const GEMINI_4_ARGON = "gemini-4-argon";
 export const GEMINI_4_CARBON = "gemini-4-carbon";
 export const GEMINI_4_NEON = "gemini-4-neon";
 export const GEMINI_4_HYDROGEN = "gemini-4-hydrogen";
+export const GEMINI_HELIUM = "gemini-helium";
 /**
- * Gemini 4 Neon and Hydrogen accept thinking_level low | medium | high |
- * xhigh and default to high (ai.google.dev thinking docs, 1 Dec 2026).
- * API outputTokenLimit is 65,536 for both, so they reuse the Argon caps.
+ * Neon and Hydrogen accept thinking_level low | medium | high | xhigh and
+ * default to high (ai.google.dev thinking docs, 1 Dec 2026). Helium adds
+ * minimal and keeps the same default and the 65,536 output cap
+ * (Gemini Helium model card, Dec 2026). They reuse the Argon caps.
  */
-const GEMINI_4_XHIGH_MODELS = new Set<string>([GEMINI_4_NEON, GEMINI_4_HYDROGEN]);
+const GEMINI_4_XHIGH_MODELS = new Set<string>([
+  GEMINI_4_NEON,
+  GEMINI_4_HYDROGEN,
+  GEMINI_HELIUM,
+]);
+
+export const GEMINI_HELIUM_THINKING_LEVELS = [
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+] as const;
 
 export function geminiSupportsXhigh(model: string): boolean {
   return GEMINI_4_XHIGH_MODELS.has(model);
@@ -64,7 +78,7 @@ export function geminiClientTimeoutMs(model: string): number | undefined {
 type GeminiThinkingConfig = {
   includeThoughts?: boolean;
   thinkingBudget?: number;
-  thinkingLevel?: "low" | "medium" | "high" | "xhigh";
+  thinkingLevel?: "minimal" | "low" | "medium" | "high" | "xhigh";
 };
 
 export type GeminiThinkingLevelName = NonNullable<
@@ -139,7 +153,7 @@ export function buildGeminiRequestConfig(params: {
     };
     delete thinking.thinkingBudget;
     thinking.includeThoughts = true;
-    // Argon's API default is medium. Neon and Hydrogen default to high.
+    // Argon's API default is medium. Neon, Hydrogen, and Helium default to high.
     thinking.thinkingLevel =
       params.thinkingLevel ??
       thinking.thinkingLevel ??
@@ -147,7 +161,7 @@ export function buildGeminiRequestConfig(params: {
     config.thinkingConfig = thinking;
   } else {
     // thinking_budget is not sent. Omitting thinking_level leaves the API
-    // default (medium on Argon, high on Neon and Hydrogen).
+    // default (medium on Argon, high on Neon, Hydrogen, and Helium).
     delete config.thinkingConfig;
   }
 

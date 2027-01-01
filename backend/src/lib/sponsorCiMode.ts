@@ -62,7 +62,9 @@ export const SPONSOR_CI_FRONTIER_MODELS = [
   "claude-fable-5",
   "claude-fable-5-1",
   "claude-fable-5-2",
+  "claude-opus-5-6",
   "claude-opus-5-5",
+  "claude-sonnet-5-6",
   "gpt-6-astra",
   "gpt-6.1-sol",
   "gpt-6.3-astra",
@@ -71,6 +73,7 @@ export const SPONSOR_CI_FRONTIER_MODELS = [
   "gemini-3.1-pro-preview",
   "gemini-4-carbon",
   "gemini-4-neon",
+  "gemini-helium",
   "grok-4.7",
   "nvidia/nemotron-3-ultra-550b-a55b",
 ] as const;

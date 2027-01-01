@@ -11,7 +11,7 @@ import {
   xaiMaxOutputTokens,
   xaiReasoningEffort,
 } from "../effort";
-import { buildClaudeMessageParams, buildGeminiRequestConfig, buildKimiChatBody, buildOpenAIResponsesBody } from "../requestParams";
+import { GEMINI_HELIUM_THINKING_LEVELS, buildClaudeMessageParams, buildGeminiRequestConfig, buildKimiChatBody, buildOpenAIResponsesBody } from "../requestParams";
 import { thinkingBody, nvidiaOutputTokens } from "../nvidia";
 import { resolveModelChain } from "../index";
 
@@ -169,8 +169,8 @@ test("kimi-k3.1-pro maps effort onto reasoning_effort and has no medium", () => 
   assert.equal(body.max_completion_tokens, 32768);
 });
 
-test("gemini-4-neon and gemini-4-hydrogen map max onto thinking_level xhigh", () => {
-  for (const model of ["gemini-4-neon", "gemini-4-hydrogen"]) {
+test("gemini-4-neon, gemini-4-hydrogen, and gemini-helium map max onto thinking_level xhigh", () => {
+  for (const model of ["gemini-4-neon", "gemini-4-hydrogen", "gemini-helium"]) {
     assert.equal(geminiThinkingLevel(model), undefined, model);
     assert.equal(geminiThinkingLevel(model, "low"), "low");
     assert.equal(geminiThinkingLevel(model, "medium"), "medium");
@@ -196,6 +196,18 @@ test("gemini-4-neon and gemini-4-hydrogen map max onto thinking_level xhigh", ()
   // Carbon and Argon never receive xhigh.
   assert.equal(geminiThinkingLevel("gemini-4-carbon", "max"), "high");
   assert.equal(geminiThinkingLevel("gemini-4-argon", "max"), "high");
+
+  for (const level of GEMINI_HELIUM_THINKING_LEVELS) {
+    const body = buildGeminiRequestConfig({
+      model: "gemini-helium",
+      streaming: false,
+      applyThinkingConfig: true,
+      thinkingLevel: level,
+    });
+    assert.equal((body.thinkingConfig as { thinkingLevel: string }).thinkingLevel, level, level);
+    assert.equal((body.thinkingConfig as { thinkingBudget?: number }).thinkingBudget, undefined, level);
+    assert.equal(body.temperature, undefined, level);
+  }
 });
 
 test("GPT-6.2 and GPT-6.3 Astra cap max at xhigh; gpt-6.1-terra keeps max", () => {

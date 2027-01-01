@@ -7,6 +7,8 @@
  * Verified against ai.google.dev/gemini-api/docs/pricing and
  * platform.openai.com/docs/pricing on 2026-12-01. gpt-6.3-astra (released
  * 2026-12-11) uses the same short-context rate as gpt-6.2-astra.
+ * January 2027 adds were checked on 2027-01-01 against the Anthropic
+ * Opus and Sonnet product pages and the Gemini Helium model card.
  */
 
 export type TokenPrice = {
@@ -25,6 +27,20 @@ export const MODEL_TOKEN_PRICES: Record<string, readonly TokenPrice[]> = {
       inputUsdPerMillion: 8,
       outputUsdPerMillion: 40,
       note: "Cache reads 0.025x per Anthropic Fable family pricing.",
+    },
+  ],
+  "claude-opus-5-6": [
+    {
+      inputUsdPerMillion: 4,
+      outputUsdPerMillion: 20,
+      note: "1M-token context. Same per-token price as Opus 5.5. Cache reads $0.20 / 1M. https://www.anthropic.com/claude/opus",
+    },
+  ],
+  "claude-sonnet-5-6": [
+    {
+      inputUsdPerMillion: 2,
+      outputUsdPerMillion: 10,
+      note: "1M-token context. Same per-token price as Sonnet 5.5. https://www.anthropic.com/claude/sonnet",
     },
   ],
   "gemini-4-argon": [
@@ -67,6 +83,13 @@ export const MODEL_TOKEN_PRICES: Record<string, readonly TokenPrice[]> = {
       inputUsdPerMillion: 1.5,
       outputUsdPerMillion: 7.5,
       note: "Paid tier, output includes thinking tokens. Context cache $0.075 / 1M, implicit only.",
+    },
+  ],
+  "gemini-helium": [
+    {
+      inputUsdPerMillion: 1.5,
+      outputUsdPerMillion: 7.5,
+      note: "Paid tier, output includes thinking tokens. Unified context window 1,048,576. Thinking levels minimal, low, medium, high (default), xhigh. Context cache $0.075 / 1M, implicit only. https://ai.google.dev/gemini-api/docs/models/gemini-helium",
     },
   ],
   "gpt-6.3-astra": [
