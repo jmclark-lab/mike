@@ -27,8 +27,8 @@ test("default council seats are four providers including Fable 5.2 and Grok 4.7"
   assert.equal(seats[1].label, "GPT-6.3 Astra");
   assert.equal(seats[1].reasoningEffort, "xhigh");
   assert.equal(seats[2].provider, "google");
-  assert.equal(seats[2].model, "gemini-4-carbon");
-  assert.equal(seats[2].label, "Gemini 4 Carbon");
+  assert.equal(seats[2].model, "gemini-4-neon");
+  assert.equal(seats[2].label, "Gemini 4 Neon");
   assert.equal(seats[2].maxTokens, 32768);
   assert.equal(seats[3].provider, "xai");
   assert.equal(seats[3].model, "grok-4.7");
@@ -45,7 +45,7 @@ test("default council seats are four providers including Fable 5.2 and Grok 4.7"
   assert.deepEqual(COUNCIL_MEMBERS, [
     "claude-fable-5-2",
     "gpt-6.3-astra",
-    "gemini-4-carbon",
+    "gemini-4-neon",
     "grok-4.7",
   ]);
 });
@@ -122,7 +122,7 @@ test("an incomplete quorum throws and never invokes the judge", async () => {
       assert.ok(error instanceof CouncilQuorumError);
       assert.equal(error.respondedCount, 3);
       assert.equal(error.requiredCount, 4);
-      assert.match(error.message, /Gemini 4 Carbon/);
+      assert.match(error.message, /Gemini 4 Neon/);
       return true;
     },
   );
@@ -274,19 +274,23 @@ test("a three-seat configuration is rejected before any provider call", async ()
   assert.equal(calls, 0);
 });
 
-test("the council judge defaults to Opus 5.5 and is env-overridable", () => {
-  assert.equal(COUNCIL_JUDGE, "claude-opus-5-5");
-  assert.equal(resolveCouncilJudge({}), "claude-opus-5-5");
+test("the council judge defaults to Opus 5.6 and is env-overridable", () => {
+  assert.equal(COUNCIL_JUDGE, "claude-opus-5-6");
+  assert.equal(resolveCouncilJudge({}), "claude-opus-5-6");
   assert.equal(
     resolveCouncilJudge({ COUNCIL_JUDGE: "claude-opus-4-8" }),
     "claude-opus-4-8",
   );
 });
 
-test("the council judge call receives the Opus 5.5 token budget", async () => {
+test("the council judge call receives the Opus 5.6 token budget", async () => {
   let observed: { model?: string; maxTokens?: number } | undefined;
+  const progress: string[] = [];
   const result = await conveneCouncilWithCompleter(
-    { question: "Review this matter." },
+    {
+      question: "Review this matter.",
+      onProgress: (msg) => progress.push(msg),
+    },
     async ({ model, maxTokens }) => {
       if (model === COUNCIL_JUDGE) observed = { model, maxTokens };
       return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
@@ -294,8 +298,9 @@ test("the council judge call receives the Opus 5.5 token budget", async () => {
     noDelay,
   );
 
-  assert.deepEqual(observed, { model: "claude-opus-5-5", maxTokens: 16000 });
-  assert.match(result.finalAnswer, /reconciled by Opus 5\.5/);
+  assert.deepEqual(observed, { model: "claude-opus-5-6", maxTokens: 16000 });
+  assert.equal(progress.some((msg) => msg.startsWith("Opus 5.6 judge:")), true);
+  assert.match(result.finalAnswer, /reconciled by Opus 5\.6/);
 });
 
 test("min_quorum=3 with one empty seat still judges the successful opinions", async () => {
@@ -323,7 +328,7 @@ test("min_quorum=3 with one empty seat still judges the successful opinions", as
   assert.equal(invoked.includes(COUNCIL_JUDGE), true);
   assert.match(result.finalAnswer, /3\/4 opinions received/);
   assert.match(result.finalAnswer, /failed: Fable 5\.2/);
-  assert.match(result.finalAnswer, /reconciled by Opus 5\.5/);
+  assert.match(result.finalAnswer, /reconciled by Opus 5\.6/);
   assert.doesNotMatch(result.finalAnswer, /mandatory 4\/4/);
   assert.match(judgeUser, /FAILED SEATS/);
   assert.match(judgeUser, /Fable 5\.2/);
@@ -493,11 +498,12 @@ test("OpenAI seat defaults to GPT-6.3 Astra; Sponsor-CI ignores a rollback overr
   assert.equal(previous[1].model, "gpt-6.2-astra");
   assert.equal(previous[1].label, "GPT-6.2 Astra");
 
-  // Gemini seat, Grok seat and judge are unchanged.
+  // Gemini seat, Grok seat and judge stay on the Part 2 defaults.
   const seats = resolveCouncilSeats({});
-  assert.equal(seats[2].model, "gemini-4-carbon");
+  assert.equal(seats[2].model, "gemini-4-neon");
+  assert.equal(seats[2].label, "Gemini 4 Neon");
   assert.equal(seats[3].model, "grok-4.7");
-  assert.equal(COUNCIL_JUDGE, "claude-opus-5-5");
+  assert.equal(COUNCIL_JUDGE, "claude-opus-5-6");
 });
 
 test("an OpenAI rejection of gpt-6.3-astra continues that seat on gpt-6.2-astra", async () => {
@@ -538,4 +544,156 @@ test("a timeout on the OpenAI seat does not substitute gpt-6.2-astra", async () 
   );
   assert.equal(seen.filter((model) => model === "gpt-6.3-astra").length, 2);
   assert.equal(seen.includes("gpt-6.2-astra"), false);
+});
+
+test("GROK_5_BETA_ENABLED defaults off and only the exact string true selects grok-5-beta", () => {
+  assert.equal(resolveCouncilSeats({})[3]?.model, "grok-4.7");
+  assert.equal(resolveCouncilSeats({})[3]?.label, "Grok 4.7");
+  assert.equal(resolveCouncilSeats({})[3]?.reasoningEffort, "xhigh");
+  for (const value of ["1", "yes", "on", "TRUE", " true "]) {
+    assert.equal(
+      resolveCouncilSeats({ GROK_5_BETA_ENABLED: value })[3]?.model,
+      value.trim() === "true" ? "grok-5-beta" : "grok-4.7",
+      value,
+    );
+  }
+  const enabled = resolveCouncilSeats({ GROK_5_BETA_ENABLED: "true" });
+  assert.equal(enabled[3]?.model, "grok-5-beta");
+  assert.equal(enabled[3]?.label, "Grok 5 Beta");
+  assert.equal(enabled[3]?.reasoningEffort, "max");
+  assert.equal(enabled[2]?.model, "gemini-4-neon");
+  const sponsor = resolveCouncilSeats({
+    SPONSOR_CI_MODE: "1",
+    GROK_5_BETA_ENABLED: "true",
+    COUNCIL_XAI_MODEL: "grok-other",
+  });
+  assert.equal(sponsor[3]?.model, "grok-5-beta");
+  assert.equal(
+    resolveCouncilSeats({
+      SPONSOR_CI_MODE: "1",
+      COUNCIL_XAI_MODEL: "grok-other",
+    })[3]?.model,
+    "grok-4.7",
+  );
+});
+
+test("flag on calls grok-5-beta only when /v1/models lists it", async () => {
+  const seen: Array<{ model: string; reasoningEffort?: string }> = [];
+  let listedCalls = 0;
+  const result = await conveneCouncilWithCompleter(
+    { question: "Review this matter." },
+    async ({ model, reasoningEffort }) => {
+      seen.push({ model, reasoningEffort });
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    {
+      ...noDelay,
+      env: { GROK_5_BETA_ENABLED: "true" },
+      xaiModelListed: async (model) => {
+        listedCalls += 1;
+        assert.equal(model, "grok-5-beta");
+        return true;
+      },
+    },
+  );
+  assert.equal(listedCalls, 1);
+  const grok = seen.find((call) => call.model === "grok-5-beta");
+  assert.deepEqual(grok, { model: "grok-5-beta", reasoningEffort: "max" });
+  assert.equal(seen.some((call) => call.model === "grok-4.7"), false);
+  assert.equal(result.members.find((member) => member.model === "grok-5-beta")?.label, "Grok 5 Beta");
+});
+
+test("flag on falls back to grok-4.7 when grok-5-beta is not listed", async () => {
+  const seen: string[] = [];
+  const result = await conveneCouncilWithCompleter(
+    { question: "Review this matter." },
+    async ({ model }) => {
+      seen.push(model);
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    {
+      ...noDelay,
+      env: { GROK_5_BETA_ENABLED: "true" },
+      xaiModelListed: async () => false,
+    },
+  );
+  assert.equal(seen.includes("grok-5-beta"), false);
+  assert.equal(seen.includes("grok-4.7"), true);
+  const grok = result.members.find((member) => member.model === "grok-4.7");
+  assert.equal(grok?.ok, true);
+  assert.equal(grok?.label, "Grok 4.7");
+  assert.match(result.finalAnswer, /Grok 4\.7/);
+  assert.doesNotMatch(result.finalAnswer, /Grok 5 Beta/);
+});
+
+test("a missing grok-5-beta response falls back to grok-4.7 without failing the seat", async () => {
+  const seen: string[] = [];
+  const result = await conveneCouncilWithCompleter(
+    { question: "Review this matter." },
+    async ({ model }) => {
+      seen.push(model);
+      if (model === "grok-5-beta") {
+        throw new Error(
+          'xAI request failed (404): {"error":{"code":"model_not_found","message":"The model grok-5-beta does not exist"}}',
+        );
+      }
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    {
+      ...noDelay,
+      env: { GROK_5_BETA_ENABLED: "true" },
+      xaiModelListed: async () => true,
+    },
+  );
+  assert.equal(seen.filter((model) => model === "grok-5-beta").length, 1);
+  assert.equal(seen.includes("grok-4.7"), true);
+  const grok = result.members.find((member) => member.model === "grok-4.7");
+  assert.equal(grok?.ok, true);
+  assert.equal(grok?.label, "Grok 4.7");
+  assert.equal(result.members.some((member) => member.model === "grok-5-beta"), false);
+  assert.match(result.finalAnswer, /reconciled by Opus 5\.6/);
+});
+
+test("a timeout on grok-5-beta does not substitute grok-4.7", async () => {
+  const seen: string[] = [];
+  await conveneCouncilWithCompleter(
+    { question: "Review this matter.", minQuorum: 3 },
+    async ({ model }) => {
+      seen.push(model);
+      if (model === "grok-5-beta") throw new Error("xAI request failed (504): timed out");
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    {
+      ...noDelay,
+      maxAttempts: 2,
+      env: { GROK_5_BETA_ENABLED: "true" },
+      xaiModelListed: async () => true,
+    },
+  );
+  assert.equal(seen.filter((model) => model === "grok-5-beta").length, 2);
+  assert.equal(seen.includes("grok-4.7"), false);
+});
+
+test("flag off never asks whether grok-5-beta is listed", async () => {
+  let listedCalls = 0;
+  const seen: string[] = [];
+  await conveneCouncilWithCompleter(
+    { question: "Review this matter." },
+    async ({ model }) => {
+      seen.push(model);
+      return model === COUNCIL_JUDGE ? "Judge answer" : `Answer from ${model}`;
+    },
+    {
+      ...noDelay,
+      env: {},
+      xaiModelListed: async () => {
+        listedCalls += 1;
+        return true;
+      },
+    },
+  );
+  assert.equal(listedCalls, 0);
+  assert.equal(seen.includes("grok-4.7"), true);
+  assert.equal(seen.includes("grok-5-beta"), false);
+  assert.equal(seen.includes("gemini-4-neon"), true);
 });
