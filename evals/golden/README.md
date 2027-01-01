@@ -48,6 +48,19 @@ npm run eval:golden --prefix backend -- --council --limit 1
 
 The CLI loads `backend/.env` if present. `--help` prints the same flags.
 
+## Held Neon comparison
+
+There is no separate 10 Nov Carbon script in this repo. The prompts from that legal-regulatory check live in `evals/golden/fixtures/` (15 `regulatory-*` cases and 15 contract cases). Do not run the live comparison until the owner approves it: it calls the paid model named by `LLM_MODEL`.
+
+A three-prompt regulatory subset, pinned to Gemini 4 Neon, using the same harness:
+
+```bash
+LLM_MODEL=gemini-4-neon npm run eval:golden --prefix backend -- \
+  --id regulatory-ethics-vs-agency-16,regulatory-import-permit-17,regulatory-invima-style-27
+```
+
+The matching Carbon run is the same command with `LLM_MODEL=gemini-4-carbon`. `--dry-run` validates those fixtures and does not call a model.
+
 ## What the scores mean
 
 v1 is **keyword / rubric pass rate**, not LLM-as-judge.

@@ -293,7 +293,49 @@ export function buildOpenAIResponsesBody(params: {
   if (params.top_logprobs !== undefined) body.top_logprobs = params.top_logprobs;
   if (params.logprobs !== undefined) body.logprobs = params.logprobs;
   if (params.include) body.include = params.include;
-  return sanitizeOpenAIResponsesBody(params.model, body);
+  return sanitizeGrok5BetaResponsesBody(
+    params.model,
+    sanitizeOpenAIResponsesBody(params.model, body),
+  );
+}
+
+/**
+ * Responses body for grok-5-beta.
+ *
+ * That id accepts reasoning.effort low, medium, high, and max. xhigh is
+ * the grok-4.7 top value and is not a grok-5-beta value. Omitted effort
+ * is max, matching the council seat. The Responses API returns
+ * reasoning.encrypted_content for this model; the include list asks for
+ * it explicitly.
+ */
+export function sanitizeGrok5BetaResponsesBody(
+  model: string,
+  body: Record<string, unknown>,
+): Record<string, unknown> {
+  if (model !== "grok-5-beta") return body;
+  const next: Record<string, unknown> = { ...body };
+  const reasoning =
+    next.reasoning && typeof next.reasoning === "object"
+      ? { ...(next.reasoning as Record<string, unknown>) }
+      : {};
+  const effort = reasoning.effort;
+  if (
+    effort === undefined ||
+    effort === "xhigh" ||
+    effort === "none" ||
+    effort === "minimal"
+  ) {
+    reasoning.effort = "max";
+  }
+  next.reasoning = reasoning;
+  const include = Array.isArray(next.include)
+    ? (next.include as unknown[]).filter(
+        (item) => item !== "reasoning.encrypted_content",
+      )
+    : [];
+  include.push("reasoning.encrypted_content");
+  next.include = include;
+  return next;
 }
 
 const KIMI_OMITTED_KEYS = [

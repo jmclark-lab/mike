@@ -8,7 +8,10 @@
  * The judge runs only after `respondedCount >= minQuorum` (env
  * `COUNCIL_MIN_QUORUM`, default 4, clamp 1–4). Below that, a structured
  * `CouncilQuorumError` is thrown and the judge is never invoked. Partial
- * successful opinions are preserved on that error. Opus 5.5 is judge only.
+ * successful opinions are preserved on that error. Opus 5.6 is judge only.
+ * The xAI seat is Grok 4.7 unless GROK_5_BETA_ENABLED is exactly "true".
+ * grok-5-beta still falls back to grok-4.7 when /v1/models omits it or the
+ * Responses call says the model is missing.
  */
 import { completeTextStrict } from "./index";
 import type { ReasoningEffort, UserApiKeys } from "./types";
@@ -19,7 +22,14 @@ import {
   isOpenAIModelRejected,
   openAIFlagshipFallback,
 } from "./openaiModelRejection";
-import { GEMINI_4_CARBON_MAX_OUTPUT_TOKENS } from "./requestParams";
+import { GEMINI_4_ARGON_MIN_OUTPUT_TOKENS } from "./requestParams";
+import {
+  GROK_47_MODEL,
+  GROK_5_BETA_MODEL,
+  isGrok5BetaEnabled,
+  isXaiModelMissing,
+  xaiListsModel,
+} from "./xai";
 
 export interface CouncilSeat {
   provider: "anthropic" | "openai" | "google" | "xai";
@@ -47,14 +57,16 @@ const DEFAULT_COUNCIL_SEATS: readonly CouncilSeat[] = [
   },
   {
     provider: "google",
-    model: "gemini-4-carbon",
-    label: "Gemini 4 Carbon",
-    // thinking_level high counts against this cap. Use the model maximum.
+    model: "gemini-4-neon",
+    label: "Gemini 4 Neon",
+    // One-shot generateContent uses the non-streaming cap. Thinking tokens
+    // count against it. Omitted effort leaves Neon's thinking_level at the
+    // API default (high).
     maxTokens: 32768,
   },
   {
     provider: "xai",
-    model: "grok-4.7",
+    model: GROK_47_MODEL,
     label: "Grok 4.7",
     reasoningEffort: "xhigh",
     // xhigh reasoning can consume a small max_output_tokens before any text.
@@ -81,7 +93,8 @@ const OPENAI_SEAT_LABELS: Record<string, string> = {
 function openAISeatLabel(model: string): string {
   return OPENAI_SEAT_LABELS[model] ?? model;
 }
-export const COUNCIL_JUDGE = "claude-opus-5-5";
+export const COUNCIL_JUDGE = "claude-opus-5-6";
+export const COUNCIL_JUDGE_LABEL = "Opus 5.6 judge";
 export const COUNCIL_MEMBERS = DEFAULT_COUNCIL_SEATS.map((seat) => seat.model);
 
 export function resolveCouncilJudge(
@@ -241,13 +254,18 @@ function buildJudgeUser(
   return `MATTER:\n${question}\n\n${failedBlock}${opinionBlock}\n\n${closer}`;
 }
 
-function councilHeader(members: CouncilMemberResult[]): string {
+function judgeHeaderName(model: string): string {
+  return model === COUNCIL_JUDGE ? "Opus 5.6" : model;
+}
+
+function councilHeader(members: CouncilMemberResult[], judgeModel: string): string {
+  const by = judgeHeaderName(judgeModel);
   const successful = members.filter((member) => member.ok);
   const failed = members.filter((member) => !member.ok);
   if (failed.length === 0) {
-    return `[Council: mandatory ${COUNCIL_SEAT_COUNT}/${COUNCIL_SEAT_COUNT} opinions received (${members.map((member) => member.label).join(", ")}); reconciled by Opus 5.5]`;
+    return `[Council: mandatory ${COUNCIL_SEAT_COUNT}/${COUNCIL_SEAT_COUNT} opinions received (${members.map((member) => member.label).join(", ")}); reconciled by ${by}]`;
   }
-  return `[Council: ${successful.length}/${COUNCIL_SEAT_COUNT} opinions received (${successful.map((member) => member.label).join(", ")}); failed: ${failed.map((member) => member.label).join(", ")}; reconciled by Opus 5.5]`;
+  return `[Council: ${successful.length}/${COUNCIL_SEAT_COUNT} opinions received (${successful.map((member) => member.label).join(", ")}); failed: ${failed.map((member) => member.label).join(", ")}; reconciled by ${by}]`;
 }
 
 function intFromRecord(
@@ -322,21 +340,49 @@ export function resolveCouncilSeats(
         "COUNCIL_GEMINI_MAX_TOKENS",
         DEFAULT_COUNCIL_SEATS[2].maxTokens,
         1000,
-        GEMINI_4_CARBON_MAX_OUTPUT_TOKENS,
+        GEMINI_4_ARGON_MIN_OUTPUT_TOKENS,
       ),
     },
-    {
-      ...DEFAULT_COUNCIL_SEATS[3],
-      model: seatModel(env.COUNCIL_XAI_MODEL, DEFAULT_COUNCIL_SEATS[3].model),
-      maxTokens: intFromRecord(
+    xaiCouncilSeat(
+      seatModel(
+        env.COUNCIL_XAI_MODEL,
+        isGrok5BetaEnabled(env)
+          ? GROK_5_BETA_MODEL
+          : DEFAULT_COUNCIL_SEATS[3].model,
+      ),
+      intFromRecord(
         env,
         "COUNCIL_XAI_MAX_TOKENS",
         DEFAULT_COUNCIL_SEATS[3].maxTokens,
         1000,
         64000,
       ),
-    },
+    ),
   ];
+}
+
+function xaiCouncilSeat(model: string, maxTokens: number): CouncilSeat {
+  const beta = model === GROK_5_BETA_MODEL;
+  return {
+    provider: "xai",
+    model,
+    label: beta
+      ? "Grok 5 Beta"
+      : model === GROK_47_MODEL
+        ? "Grok 4.7"
+        : DEFAULT_COUNCIL_SEATS[3].label,
+    reasoningEffort: beta ? "max" : "xhigh",
+    maxTokens,
+  };
+}
+
+function grok47Seat(from: CouncilSeat): CouncilSeat {
+  return {
+    ...from,
+    model: GROK_47_MODEL,
+    label: "Grok 4.7",
+    reasoningEffort: "xhigh",
+  };
 }
 
 function sleep(ms: number): Promise<void> {
@@ -360,6 +406,12 @@ interface CouncilRuntimeOptions {
   maxAttempts?: number;
   retryBaseDelayMs?: number;
   sleepFn?: (ms: number) => Promise<void>;
+  env?: NodeJS.ProcessEnv;
+  /**
+   * GET /v1/models probe for grok-5-beta. False, or a throw, falls the seat
+   * back to grok-4.7. Tests inject this so the council never calls xAI.
+   */
+  xaiModelListed?: (model: string) => Promise<boolean>;
 }
 
 async function obtainRequiredAnswer(params: {
@@ -413,6 +465,21 @@ async function obtainRequiredAnswer(params: {
       };
     } catch (error) {
       lastError = errorMessage(error);
+      if (seat.model === GROK_5_BETA_MODEL && isXaiModelMissing(error)) {
+        logCouncil({
+          phase: "xai_unavailable",
+          site: "obtainRequiredAnswer",
+          ok: false,
+          seat_id: seat.model,
+          model: seat.model,
+          fallback: GROK_47_MODEL,
+          reason: "model_rejected",
+          error: lastError,
+        });
+        seat = grok47Seat(seat);
+        attempt -= 1;
+        continue;
+      }
       const fallback = openAIFlagshipFallback(seat.model);
       if (fallback && isOpenAIModelRejected(error)) {
         logCouncil({
@@ -460,6 +527,33 @@ async function obtainRequiredAnswer(params: {
   };
 }
 
+async function downgradeUnlistedGrok5(
+  seats: CouncilSeat[],
+  options: CouncilRuntimeOptions,
+): Promise<CouncilSeat[]> {
+  if (!seats.some((seat) => seat.model === GROK_5_BETA_MODEL)) return seats;
+  const listed =
+    options.xaiModelListed ??
+    ((model: string) => xaiListsModel(model, { env: options.env }));
+  let available = false;
+  try {
+    available = await listed(GROK_5_BETA_MODEL);
+  } catch {
+    available = false;
+  }
+  if (available) return seats;
+  logCouncil({
+    phase: "xai_unavailable",
+    site: "downgradeUnlistedGrok5",
+    reason: "not_listed",
+    model: GROK_5_BETA_MODEL,
+    fallback: GROK_47_MODEL,
+  });
+  return seats.map((seat) =>
+    seat.model === GROK_5_BETA_MODEL ? grok47Seat(seat) : seat,
+  );
+}
+
 export async function conveneCouncil(params: {
   question: string;
   context?: string | null;
@@ -482,18 +576,20 @@ export async function conveneCouncilWithCompleter(
   options: CouncilRuntimeOptions = {},
 ): Promise<CouncilResult> {
   const { question, context, apiKeys, onProgress } = params;
+  const env = options.env ?? process.env;
   // Injected seats cannot put Sakana or DeepSeek on the council while
   // Sponsor-CI mode is on. The locked frontier roster is used instead.
-  const requestedSeats = isSponsorCiMode()
-    ? resolveCouncilSeats()
-    : (options.seats ?? resolveCouncilSeats());
-  const seats = requestedSeats.map((seat, index) =>
+  const requestedSeats = isSponsorCiMode(env)
+    ? resolveCouncilSeats(env)
+    : (options.seats ?? resolveCouncilSeats(env));
+  const normalizedSeats = requestedSeats.map((seat, index) =>
     index < DEFAULT_COUNCIL_SEATS.length &&
     (isNvidiaModelId(seat.model) || isOrchestratorModelId(seat.model))
       ? { ...DEFAULT_COUNCIL_SEATS[index] }
       : seat,
   );
-  const minQuorum = resolveCouncilMinQuorum(params.minQuorum);
+  const seats = await downgradeUnlistedGrok5(normalizedSeats, options);
+  const minQuorum = resolveCouncilMinQuorum(params.minQuorum, env);
   const maxAttempts =
     options.maxAttempts ?? intFromEnv("COUNCIL_MEMBER_MAX_ATTEMPTS", 3, 1, 5);
   const retryBaseDelayMs =
@@ -578,14 +674,14 @@ export async function conveneCouncilWithCompleter(
     throw new CouncilQuorumError(members, minQuorum);
   }
 
-  const judgeModel = resolveCouncilJudge();
+  const judgeModel = resolveCouncilJudge(env);
   onProgress?.(
     `${respondedCount}/${COUNCIL_SEAT_COUNT} opinions received; reconciling via ${judgeModel}`,
   );
   const judgeSeat: CouncilSeat = {
     provider: "anthropic",
     model: judgeModel,
-    label: "Opus 5.5 judge",
+    label: judgeModel === COUNCIL_JUDGE ? COUNCIL_JUDGE_LABEL : `${judgeModel} judge`,
     maxTokens: intFromEnv("COUNCIL_JUDGE_MAX_TOKENS", 16000, 1000, 64000),
   };
   const judgeUser = buildJudgeUser(question, members);
@@ -608,7 +704,7 @@ export async function conveneCouncilWithCompleter(
     );
   }
 
-  const header = councilHeader(members);
+  const header = councilHeader(members, judgeModel);
   const finalAnswer = `${header}\n\n${judge.answer}`;
   logCouncil({
     phase: "aggregation",

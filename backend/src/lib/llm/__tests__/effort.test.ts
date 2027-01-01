@@ -73,6 +73,30 @@ test("grok-4.7 request effort maps onto reasoning.effort xhigh at the top", () =
   }
 });
 
+test("grok-5-beta request effort uses max, never xhigh", () => {
+  assert.equal(xaiReasoningEffort("grok-5-beta"), "max");
+  assert.equal(xaiReasoningEffort("grok-5-beta", "max"), "max");
+  assert.equal(xaiReasoningEffort("grok-5-beta", "high"), "high");
+  assert.equal(xaiMaxOutputTokens("grok-5-beta", "max", 8000), 32768);
+  const body = buildOpenAIResponsesBody({
+    model: "grok-5-beta",
+    input: "Review the clause.",
+    maxTokens: xaiMaxOutputTokens("grok-5-beta", "xhigh", 8000),
+    reasoningEffort: "xhigh",
+  });
+  assert.equal((body.reasoning as { effort: string }).effort, "max");
+  assert.equal(body.max_output_tokens, 32768);
+  assert.deepEqual(body.include, ["reasoning.encrypted_content"]);
+  const grok47 = buildOpenAIResponsesBody({
+    model: "grok-4.7",
+    input: "Review the clause.",
+    maxTokens: 32768,
+    reasoningEffort: "xhigh",
+  });
+  assert.equal((grok47.reasoning as { effort: string }).effort, "xhigh");
+  assert.equal(grok47.include, undefined);
+});
+
 test("Claude request payloads map effort onto output_config.effort", () => {
   const omitted = buildClaudeMessageParams({
     model: "claude-fable-5-2",

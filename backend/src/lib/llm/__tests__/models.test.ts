@@ -111,10 +111,10 @@ test("frontier refresh adds verified selectable ids and moves Claude tiers", () 
   assert.deepEqual(COUNCIL_MEMBERS, [
     "claude-fable-5-2",
     "gpt-6.3-astra",
-    "gemini-4-carbon",
+    "gemini-4-neon",
     "grok-4.7",
   ]);
-  assert.equal(COUNCIL_JUDGE, "claude-opus-5-5");
+  assert.equal(COUNCIL_JUDGE, "claude-opus-5-6");
 });
 
 test("gemini-4-argon price is $2/$10 through Nov 30 and $4/$20 from Dec 1", () => {

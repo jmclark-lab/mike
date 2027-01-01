@@ -11,8 +11,12 @@ import { COUNCIL_MEMBERS } from "../council";
 import {
   completeXaiText,
   DEFAULT_XAI_BASE_URL,
+  GROK_5_BETA_MODEL,
+  isGrok5BetaEnabled,
   xaiBaseUrl,
   xaiClient,
+  xaiListsModel,
+  xaiModelIsListed,
 } from "../xai";
 import { openAICompatibleResponsesUrl } from "../openai";
 
@@ -139,5 +143,89 @@ describe("xAI Grok selectable-only wiring", { concurrency: false }, () => {
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  test("grok-5-beta posts the Responses shape with max, not xhigh", async () => {
+    process.env.XAI_API_KEY = "test-xai-key";
+    delete process.env.XAI_BASE_URL;
+    const originalFetch = globalThis.fetch;
+    let requestedUrl = "";
+    let requestBody: Record<string, unknown> | undefined;
+    globalThis.fetch = async (input, init) => {
+      requestedUrl = String(input);
+      requestBody = JSON.parse(String(init?.body));
+      return sseResponse([
+        { type: "response.output_text.delta", delta: "beta " },
+        { type: "response.output_text.delta", delta: "ok" },
+        {
+          type: "response.completed",
+          response: { status: "completed", output_text: "beta ok" },
+        },
+      ]);
+    };
+    try {
+      const result = await completeXaiText({
+        model: GROK_5_BETA_MODEL,
+        user: "ping",
+        reasoningEffort: "xhigh",
+        maxTokens: 8000,
+      });
+      assert.equal(result, "beta ok");
+      assert.equal(requestedUrl, "https://api.x.ai/v1/responses");
+      assert.equal(requestBody?.model, "grok-5-beta");
+      assert.equal(
+        (requestBody?.reasoning as { effort?: string } | undefined)?.effort,
+        "max",
+      );
+      assert.deepEqual(requestBody?.include, ["reasoning.encrypted_content"]);
+      assert.equal(requestBody?.max_output_tokens, 32768);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("xaiListsModel is false when grok-5-beta is absent and does not throw", async () => {
+    assert.equal(isGrok5BetaEnabled({}), false);
+    assert.equal(isGrok5BetaEnabled({ GROK_5_BETA_ENABLED: "true" }), true);
+    assert.equal(isGrok5BetaEnabled({ GROK_5_BETA_ENABLED: "TRUE" }), false);
+    assert.equal(
+      xaiModelIsListed({ data: [{ id: "grok-4.7" }, { id: "grok-5-beta" }] }, "grok-5-beta"),
+      true,
+    );
+    assert.equal(xaiModelIsListed({ data: [{ id: "grok-4.7" }] }, "grok-5-beta"), false);
+    assert.equal(xaiModelIsListed({}, "grok-5-beta"), false);
+
+    const missing = await xaiListsModel("grok-5-beta", {
+      env: {},
+      fetchFn: async () => {
+        throw new Error("network should not be called");
+      },
+    });
+    assert.equal(missing, false);
+
+    const listed = await xaiListsModel("grok-5-beta", {
+      apiKey: "test-xai-key",
+      env: { XAI_BASE_URL: "https://api.x.ai/v1" },
+      fetchFn: async (input) => {
+        assert.equal(String(input), "https://api.x.ai/v1/models");
+        return new Response(JSON.stringify({ data: [{ id: "grok-4.7" }] }), { status: 200 });
+      },
+    });
+    assert.equal(listed, false);
+
+    const present = await xaiListsModel("grok-5-beta", {
+      apiKey: "test-xai-key",
+      env: {},
+      fetchFn: async () =>
+        new Response(JSON.stringify({ data: [{ id: "grok-5-beta" }] }), { status: 200 }),
+    });
+    assert.equal(present, true);
+
+    const rejected = await xaiListsModel("grok-5-beta", {
+      apiKey: "test-xai-key",
+      env: {},
+      fetchFn: async () => new Response("no", { status: 404 }),
+    });
+    assert.equal(rejected, false);
   });
 });

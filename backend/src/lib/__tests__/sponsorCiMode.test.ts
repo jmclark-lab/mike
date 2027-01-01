@@ -547,9 +547,9 @@ test("Sponsor-CI locks council seats and the judge to the frontier GA ids", () =
     seats.map((seat) => seat.model),
     [...COUNCIL_MEMBERS],
   );
-  assert.equal(seats[2].label, "Gemini 4 Carbon");
+  assert.equal(seats[2].label, "Gemini 4 Neon");
   assert.equal(resolveCouncilJudge(env), COUNCIL_JUDGE);
-  assert.equal(COUNCIL_JUDGE, "claude-opus-5-5");
+  assert.equal(COUNCIL_JUDGE, "claude-opus-5-6");
   assert.equal(
     resolveCouncilSeats({ COUNCIL_XAI_MODEL: "grok-custom" })[3]?.model,
     "grok-custom",
@@ -607,7 +607,7 @@ test("Sponsor-CI ignores injected Sakana and DeepSeek council seats", async () =
     invoked.slice(0, 4).sort(),
     [...COUNCIL_MEMBERS].sort(),
   );
-  assert.equal(invoked.at(-1), "claude-opus-5-5");
+  assert.equal(invoked.at(-1), COUNCIL_JUDGE);
   assert.equal(
     invoked.some((id) => id.startsWith("deepseek-") || id.startsWith("fugu-")),
     false,

@@ -82,12 +82,18 @@ export function geminiThinkingLevel(
 
 /**
  * grok-4.7 reasoning.effort. Omitted effort is xhigh. max is xhigh.
+ * grok-5-beta accepts low, medium, high, and max. xhigh, none, and
+ * minimal are not values on that id, so omitted effort and max are max.
  * Other xAI ids only send an effort when the caller set one.
  */
 export function xaiReasoningEffort(
   model: string,
   effort?: AskEffort,
 ): ReasoningEffort | undefined {
+  if (model === "grok-5-beta") {
+    if (effort === "low" || effort === "medium" || effort === "high") return effort;
+    return "max";
+  }
   if (effort === "low" || effort === "medium" || effort === "high") return effort;
   if (effort === "max") return GROK_TOP_REASONING_EFFORT;
   if (model === "grok-4.7") return GROK_TOP_REASONING_EFFORT;
@@ -99,12 +105,17 @@ export function xaiMaxOutputTokens(
   effort: ReasoningEffort | undefined,
   requested?: number,
 ): number {
-  const base =
-    requested ??
-    (effort === GROK_TOP_REASONING_EFFORT
-      ? GROK_XHIGH_MIN_OUTPUT_TOKENS
-      : 16_384);
-  if (model === "grok-4.7" && effort === GROK_TOP_REASONING_EFFORT) {
+  const topEffort =
+    effort === GROK_TOP_REASONING_EFFORT ||
+    (model === "grok-5-beta" && effort === "max");
+  const base = requested ?? (topEffort ? GROK_XHIGH_MIN_OUTPUT_TOKENS : 16_384);
+  // Reasoning tokens count against max_output_tokens. A small cap can
+  // finish during reasoning on grok-4.7 xhigh and grok-5-beta max.
+  if (
+    (model === "grok-4.7" && effort === GROK_TOP_REASONING_EFFORT) ||
+    (model === "grok-5-beta" &&
+      (effort === "max" || effort === GROK_TOP_REASONING_EFFORT))
+  ) {
     return Math.max(base, GROK_XHIGH_MIN_OUTPUT_TOKENS);
   }
   return base;
