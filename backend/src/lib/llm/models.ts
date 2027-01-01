@@ -12,14 +12,17 @@ export const CLAUDE_MAIN_MODELS = [
     "claude-fable-5-2",
     "claude-fable-5-1",
     "claude-fable-5",
+    "claude-opus-5-6",
     "claude-opus-5-5",
     "claude-opus-5",
     "claude-opus-4-8",
     "claude-opus-4-7",
+    "claude-sonnet-5-6",
     "claude-sonnet-5-5",
     "claude-sonnet-4-6",
 ] as const;
 export const GEMINI_MAIN_MODELS = [
+    "gemini-helium",
     "gemini-4-neon",
     "gemini-4-argon",
     "gemini-4-carbon",
@@ -38,8 +41,12 @@ export const OPENAI_MAIN_MODELS = [
     "gpt-5.5",
     "gpt-5.4",
 ] as const;
-// Retired Sakana ids. Kept so the unused adapter tests can name them.
-// Excluded from ALL_MODELS so settings and resolveModel cannot select them.
+// Retired 9 Oct 2026. Not in ALL_MODELS and not on any selectable path
+// (resolveModel, the picker, the connector enum, or the chat chain).
+// The ids stay so a stale LLM_MODEL / SAKANA_MODEL is dropped by
+// isSakanaModelId instead of being sent to the retired API. The Sakana
+// adapter stays for the same reason: chat rejects these ids before it
+// runs, and deleting the adapter would leave that reject path untested.
 export const FUGU_MAIN_MODELS = [
     "fugu-ultra-20260615",
     "fugu-20260615",
@@ -63,7 +70,9 @@ export const NVIDIA_MAIN_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b"] as const
 export const DEFAULT_SAKANA_MODEL = "fugu-ultra-20260615";
 
 // Mid-tier (used for tabular review) — user picks one in account settings.
-export const CLAUDE_MID_MODELS = ["claude-sonnet-5-5"] as const;
+// First entry is the current mid-tier pick. Later entries stay resolvable
+// so a saved account preference still loads.
+export const CLAUDE_MID_MODELS = ["claude-sonnet-5-6", "claude-sonnet-5-5"] as const;
 // First entry is the current mid-tier pick. Later entries stay resolvable
 // so a saved account preference still loads.
 export const GEMINI_MID_MODELS = [
@@ -94,6 +103,17 @@ export const DEFAULT_FALLBACK_MODELS = [
 ] as const;
 export const DEFAULT_TITLE_MODEL = "gemini-3.1-flash-lite";
 export const DEFAULT_TABULAR_MODEL = "gemini-3-flash-preview";
+
+/**
+ * Context windows for the January 2027 adds.
+ * Claude product pages state a 1M window and do not print a second integer;
+ * 1_000_000 is that 1M figure. Gemini Helium's model card prints 1,048,576.
+ */
+export const MODEL_CONTEXT_TOKENS = {
+    "claude-opus-5-6": 1_000_000,
+    "claude-sonnet-5-6": 1_000_000,
+    "gemini-helium": 1_048_576,
+} as const;
 
 const ALL_MODELS = new Set<string>([
     ...CLAUDE_MAIN_MODELS,

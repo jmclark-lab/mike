@@ -48,18 +48,28 @@ export function parseAskEffort(
   return { ok: true, effort: key as AskEffort };
 }
 
-export type GeminiThinkingLevel = "low" | "medium" | "high" | "xhigh";
+export type GeminiThinkingLevel = "minimal" | "low" | "medium" | "high" | "xhigh";
 
-/** Gemini 4 Neon and Hydrogen: thinking_level low | medium | high | xhigh. */
-const GEMINI_XHIGH_MODELS = new Set(["gemini-4-neon", "gemini-4-hydrogen"]);
+/**
+ * Neon, Hydrogen, and Helium accept xhigh. Helium also accepts minimal.
+ * Ask effort has no "minimal" value; that level is sent only when a caller
+ * passes thinkingLevel "minimal". max maps to xhigh. Omitted effort returns
+ * undefined so the request keeps the API default (high).
+ */
+const GEMINI_XHIGH_MODELS = new Set([
+    "gemini-4-neon",
+    "gemini-4-hydrogen",
+    "gemini-helium",
+]);
 
 /**
  * Gemini 4 Carbon and Argon accept thinking_level low | medium | high.
  * Carbon has no level above high, so max maps to high. Carbon's omitted
  * default is high. Argon keeps its existing medium default when effort
  * is omitted (returns undefined and the request builder fills medium).
- * Neon and Hydrogen add xhigh: max maps to xhigh, and omitted effort
- * returns undefined so the request keeps the API default (high).
+ * Neon, Hydrogen, and Helium add xhigh: max maps to xhigh, and omitted
+ * effort returns undefined so the request keeps the API default (high).
+ * Helium's thinking_level set is minimal through xhigh.
  */
 export function geminiThinkingLevel(
   model: string,

@@ -93,6 +93,23 @@ test("connector model aliases resolve to the current ids", () => {
     provider: "moonshot",
   });
   assert.equal(parseConnectorModelChoice("claude-opus-5-5").ok, true);
+  assert.deepEqual(parseConnectorModelChoice("claude-opus-5-6"), {
+    ok: true,
+    model: "claude-opus-5-6",
+    provider: "anthropic",
+  });
+  assert.deepEqual(parseConnectorModelChoice("claude-sonnet-5-6"), {
+    ok: true,
+    model: "claude-sonnet-5-6",
+    provider: "anthropic",
+  });
+  assert.deepEqual(parseConnectorModelChoice("gemini-helium"), {
+    ok: true,
+    model: "gemini-helium",
+    provider: "google",
+  });
+  assert.equal(parseConnectorModelChoice("fugu-ultra-20260615").ok, false);
+  assert.equal(parseConnectorModelChoice("fugu-20260615").ok, false);
 });
 
 test("an unknown connector model is rejected with the allowed values", () => {
